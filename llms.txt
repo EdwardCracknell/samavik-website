@@ -1,0 +1,29 @@
+# Samavik L.L.C-FZ
+
+> Samavik L.L.C-FZ is a small, founder-led UK/European software engineering studio licensed in Meydan Free Zone, Dubai, UAE (Licence 2646628.01). Led by UK principal engineer Ed Cracknell (6+ years commercial software engineering) with European engineering support, Samavik builds custom multi-tenant SaaS platforms, B2B client portals, iOS/Android/desktop applications, production AI workflows, and rescues stalled offshore software builds or fragile AI prototypes for clients across the UAE, UK and Europe.
+
+## Core Positioning
+- **Entity:** Samavik L.L.C-FZ · Meydan Grandstand, 6th Floor, Meydan Road, Nad Al Sheba, Dubai, UAE (Licence 2646628.01)
+- **Principal:** Ed Cracknell (UK full-stack product engineer) with European engineering support
+- **Delivery model:** Senior engineers you meet directly — zero offshore handoffs, zero account-manager layers
+- **Invoicing:** Local UAE B2B entity invoicing in AED, GBP, EUR and USD (no UAE visa sponsorship or EoR required)
+- **Engagement models:** Fixed-scope milestone builds (typically 2–6 weeks for V1/portals/AI workflows) and monthly fractional engineering retainers
+- **Contact:** edward@samavik.com · https://samavik.com
+
+## Key Service Pages
+- [Samavik Home](https://samavik.com/): Overview of services, live shipped products, process and contact.
+- [Multi-Tenant SaaS & B2B Portal Development in Dubai](https://samavik.com/saas-development-dubai): Multi-tenant SaaS architecture, RBAC, billing, audit logs, EU/UAE data residency, 100% client IP ownership, and studio vs. agency comparison.
+- [Production AI Integration & Stalled Software Build Rescue in Dubai](https://samavik.com/ai-and-build-rescue-dubai): Rescuing stalled offshore builds, hardening half-finished AI prototypes (Cursor, Lovable, Replit, Bolt) into secure production systems, and shipping live LLM, voice AI, WhatsApp/CRM and accounting automations.
+- [B2B Software Engineering Partner in Dubai](https://samavik.com/b2b-engineering-partner-dubai): Non-competing referral and white-label engineering partner for Dubai & UK IT MSPs, cybersecurity firms, accounting advisories and marketing agencies.
+- [WordPress to Next.js Migration](https://samavik.com/wordpress-migration): Zero-downtime migration from WordPress to Next.js/Vercel/Cloudflare cutting hosting costs by ~90%.
+
+## Shipped Production Proof
+- [Samavik Aviation](https://app.samavik.com/login): Multi-tenant web & iOS SaaS (Rails 8, Next.js, Postgres, React Native) for aircraft co-ownership groups and flying operations — share registers, automated monthly statements, audit trails, 2FA and GDPR export.
+- [Cutaway](https://teamcutaway.com): Commercial B2B automated media-delivery SaaS (Tauri 2, Rust, Swift/FFmpeg, Rails, Next.js, Cloudflare R2) with macOS & Windows desktop renderers and cloud delivery.
+- [GoSayHi (Apple App Store)](https://apps.apple.com/gb/app/gosayhi/id6755782169): Live iOS real-time AI voice coaching app with low-latency voice + LLM pipelines, cost controls and pay-per-use billing.
+- [TheDogSpot (App Store & Google Play)](https://apps.apple.com/gb/app/thedogspot/id6755788049): Live cross-platform React Native + Rails mobile social game with accounts, feeds, real-time leaderboards and moderation.
+- [AI CRM & UAE Accounting Systems](https://www.edcracknell.com): Production Next.js/Neon/Anthropic CRM with lead scoring, Meta API & Stripe checkout, plus UAE double-entry accounting software with Wio bank reconciliation & CBUAE FX restatement.
+- [Learn To BASE Jump](https://learntobasejump.com): Commercial web + iOS/Android training platform for a Swiss specialist school with booking, video curriculum and progression tracking.
+
+## Extended Reference
+- [Full Machine-Readable Dossier](https://samavik.com/llms-full.txt): Detailed technical stack, ideal buyer triggers, comparison points and FAQs for AI retrieval.
