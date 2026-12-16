@@ -226,7 +226,56 @@ input[type="search"], input[type="text"], input[type="email"], input[type="numbe
   box-shadow: var(--shadow);
 }
 .card.meydan { border-left: 4px solid var(--bronze); }
-.card.active-partner { border-left: 4px solid var(--green); }
+.card.active-partner, .card.slot-holder { border-left: 4px solid var(--green); }
+.card.slot-conflict { border-left: 4px solid var(--red); }
+.card.lane-unique { border-left: 4px solid var(--blue); }
+.slots-strip {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 13px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.slots-strip .slots-lbl { font-weight: 700; color: var(--ink); text-transform: uppercase; letter-spacing: 0.04em; font-size: 10.5px; }
+.slot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 600;
+  font-size: 11.5px;
+  border: 1px solid var(--green);
+}
+.conflict-banner {
+  background: var(--red-soft);
+  border: 1px solid var(--red);
+  color: var(--red);
+  border-radius: 8px;
+  padding: 8px 11px;
+  font-size: 12px;
+  margin-bottom: 9px;
+  line-height: 1.45;
+}
+.what-box {
+  background: var(--surface-2);
+  border-left: 3px solid var(--blue);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 12.2px;
+  margin-bottom: 9px;
+  color: var(--ink);
+}
+.what-box strong { color: var(--blue); }
+.badge.purple { background: rgba(168, 139, 250, 0.16); color: #b794f4; }
+[data-theme="day"] .badge.purple { background: #f3e8ff; color: #6b21a8; }
 .card-top {
   display: flex;
   justify-content: space-between;

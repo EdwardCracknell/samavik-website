@@ -89,7 +89,7 @@ export default async function handler(req, res) {
             email, email_status, phone, linkedin_url, website, website_status, mx_provider,
             website_intel, non_dev_note, fit_score, deal_type, est_value_aed,
             custom_hook, status, next_action, next_followup_date, loss_reason,
-            bespoke_sequence, notes
+            bespoke_sequence, notes, partner_lane, what_they_do, size_fit, is_slot_holder
           )
           VALUES (
             ${company},
@@ -120,7 +120,11 @@ export default async function handler(req, res) {
             ${nextFollowup},
             ${cleanStr(item.loss_reason, 60)},
             ${JSON.stringify(bespoke)}::jsonb,
-            ${cleanStr(item.notes, 3000)}
+            ${cleanStr(item.notes, 3000)},
+            ${cleanStr(item.partner_lane, 120)},
+            ${cleanStr(item.what_they_do, 500)},
+            ${cleanStr(item.size_fit, 30) || 'goldilocks'},
+            ${Boolean(item.is_slot_holder)}
           )
           ON CONFLICT (LOWER(company)) DO UPDATE SET
             category = COALESCE(NULLIF(EXCLUDED.category, ''), crm_companies.category),
@@ -212,6 +216,10 @@ export default async function handler(req, res) {
           operator_corrected_fields = ${JSON.stringify([...pinned])}::jsonb,
           last_contacted_at = ${shouldTouchContacted ? new Date().toISOString() : cur.last_contacted_at},
           notes = ${body.notes !== undefined ? cleanStr(body.notes, 3000) : cur.notes},
+          partner_lane = ${body.partner_lane !== undefined ? cleanStr(body.partner_lane, 120) : cur.partner_lane || ''},
+          what_they_do = ${body.what_they_do !== undefined ? cleanStr(body.what_they_do, 500) : cur.what_they_do || ''},
+          size_fit = ${body.size_fit !== undefined ? cleanStr(body.size_fit, 30) : cur.size_fit || 'goldilocks'},
+          is_slot_holder = ${body.is_slot_holder !== undefined ? Boolean(body.is_slot_holder) : Boolean(cur.is_slot_holder)},
           updated_at = NOW()
         WHERE id = ${id}
         RETURNING *

@@ -15,14 +15,14 @@
   const TERMINAL_STAGES = ['Won', 'Lost', 'Do Not Contact'];
 
   const STEP_META = [
-    { key: 'e1', step: 1, short: 'E1 · Poke', nextDays: 3, nextAction: 'Send Email 2 (Context · Zero Ask)' },
-    { key: 'e2', step: 2, short: 'E2 · Context (No Ask)', nextDays: 4, nextAction: 'Send Email 3 (Honest Proof · Zero Ask)' },
-    { key: 'e3', step: 3, short: 'E3 · Proof (No Ask)', nextDays: 5, nextAction: 'Send Email 4 (Data-Light Micro-Proof)' },
-    { key: 'e4', step: 4, short: 'E4 · Data-Light Ask', nextDays: 7, nextAction: 'Send Email 5 (Golden Bridge / Ghost-Buster)' },
-    { key: 'e5', step: 5, short: 'E5 · Ghost-Buster', nextDays: 30, nextAction: 'Seasonal revisit or mark Lost (no_response)' },
+    { key: 'e1', step: 1, short: 'E1 · Partner Intro', nextDays: 4, nextAction: 'Send Email 2 (How We Work · No Ask)' },
+    { key: 'e2', step: 2, short: 'E2 · How We Work', nextDays: 4, nextAction: 'Send Email 3 (Live Proof · No Ask)' },
+    { key: 'e3', step: 3, short: 'E3 · Live Proof', nextDays: 6, nextAction: 'Send Email 4 (Free Second Opinion)' },
+    { key: 'e4', step: 4, short: 'E4 · Second Opinion', nextDays: 7, nextAction: 'Send Email 5 (Warm Close)' },
+    { key: 'e5', step: 5, short: 'E5 · Warm Close', nextDays: 30, nextAction: 'Seasonal revisit or mark Lost (no_response)' },
     { key: 'linkedin_dm', step: null, short: 'LinkedIn DM', nextDays: 3, nextAction: 'Follow up LinkedIn DM / Send Email 1' },
-    { key: 'call_opener', step: null, short: 'Call Script', nextDays: 2, nextAction: 'Send 2-line WhatsApp permission text' },
-    { key: 'whatsapp_perm', step: null, short: 'WhatsApp Text', nextDays: 3, nextAction: 'Send 30s voice note if permitted' },
+    { key: 'call_opener', step: null, short: 'Call Script', nextDays: 2, nextAction: 'Send short WhatsApp note' },
+    { key: 'whatsapp_perm', step: null, short: 'WhatsApp Text', nextDays: 3, nextAction: 'Follow up gently if helpful' },
   ];
 
   const LLM_PROMPTS = [
@@ -135,36 +135,36 @@
     }
     const first = c.contact_first_name || (c.contact_name || '').split(/\s+/)[0] || 'there';
     const shortCo = (c.company || '').split('(')[0].trim();
-    const hook = c.custom_hook || `Ed here — fellow Dubai founder in Meydan (Samavik L.L.C-FZ).`;
+    const hook = c.custom_hook || `Ed here, British founder of Samavik L.L.C-FZ, a Dubai software studio registered in Meydan Free Zone.`;
     return {
       e1: {
-        label: 'Email 1 · Perception (Poke — Zero Ask/Links)',
-        subject: `not a pitch — quick question on ${shortCo.toLowerCase()}`,
-        body: `Hi ${first},\n\n${hook}\n\nNot pitching anything in this email — genuinely checking how ${shortCo} handles custom software, portals, or AI builds when they come up:\n1. Trusted Dubai studio you refer out\n2. Internal or offshore devs handle it\n3. Rarely comes up\n\nLiterally just 1, 2 or 3 tells me if it's worth trading notes.\n\nEd`,
+        label: 'Email 1 · Bespoke Partner Intro (Zero Links / Zero PDF)',
+        subject: `Dubai software studio (${shortCo})`,
+        body: `Hi ${first},\n\n${hook}\n\nWe're a small Dubai software studio (UK and European engineers) focused purely on standalone SaaS products, native mobile apps, client portals, and rescuing stalled outsourced builds.\n\nWhen a ${shortCo} client needs custom software built without sponsoring a 2-year UAE developer visa, do you already have a Dubai software studio you introduce, or is that worth trading notes on?\n\nI only recently set Samavik up in Meydan myself, so I'm putting together a small shortlist of trusted local partners as we grow here.\n\nBest,\nEd`,
       },
       e2: {
-        label: 'Email 2 · Context (Zero Ask · +3–4d)',
-        subject: 'the boring difference in dubai software',
-        body: `${first} —\n\nFollowing up on my own question, and there's deliberately no ask in this one.\n\nSamavik L.L.C-FZ is a founder-led Dubai software studio in Meydan Free Zone run by senior UK & European engineers — zero offshore handoffs, zero 2-year UAE visa sponsorship risk, 100% client IP ownership, AED/GBP/EUR/USD invoicing.\n\nNothing to do here — just putting how we work on the table.\n\nEd`,
+        label: 'Email 2 · How We Work Alongside Partners (No Ask · +4d)',
+        subject: 'how we work alongside Dubai partners',
+        body: `Hi ${first},\n\nQuick follow-up with zero ask attached. Samavik L.L.C-FZ is a Dubai software studio licensed in Meydan Free Zone, run directly by UK and European engineers, with zero offshore handoffs, zero 2-year UAE visa overhead, 100% client IP ownership, and AED/GBP/EUR/USD B2B invoicing.\n\nNo need to reply to this one, just putting how we operate on the table.\n\nBest,\nEd`,
       },
       e3: {
-        label: 'Email 3 · Honest Proof (Zero Ask · +7–8d)',
-        subject: 'the honest version',
-        body: `${first} —\n\nNo inflated agency badges — we're intentionally small (me + senior European engineering support). Live clickable proof: Samavik Aviation (app.samavik.com), Cutaway (teamcutaway.com), GoSayHi & TheDogSpot on the App Store.\n\nNo ask in this one either.\n\nEd`,
+        label: 'Email 3 · Live Shipped Proof (No Ask · +8d)',
+        subject: 'a quick look at what we actually build',
+        body: `Hi ${first},\n\nNo ask in this one either. We're intentionally small (me + senior European engineering support) and already have an active two-way partnership with a fellow Meydan Free Zone IT and cybersecurity firm. Everything we point to is live: Samavik Aviation (app.samavik.com), Cutaway (teamcutaway.com), and GoSayHi & TheDogSpot on the App Store.\n\nBest,\nEd`,
       },
       e4: {
-        label: 'Email 4 · Data-Light Proof (Only Ask · +12–14d)',
-        subject: 'one real brief, zero switching',
-        body: `${first} —\n\nNext time a client or internal project stalls on an offshore build, Figma prototype, or portal spec, send me a 10-min overview — I'll return a blunt 48-hr engineering assessment free of charge. Zero obligation.\n\nEd`,
+        label: 'Email 4 · Free Technical Second Opinion (Light Ask · +14d)',
+        subject: 'happy to be a free second opinion',
+        body: `Hi ${first},\n\nNext time a client stalls on an outsourced build or wants an honest scope sanity check, send me a brief outline and I will return a straight 48-hour engineering verdict free of charge. Zero obligation.\n\nBest,\nEd`,
       },
       e5: {
-        label: 'Email 5 · Golden Bridge / Ghost-Buster (+20–22d)',
-        subject: 'a "no" is completely fine',
-        body: `${first} —\n\nLast one from me, zero ask. If custom software isn't on ${shortCo}'s radar right now, a one-word "no" or "check back in April" is completely fine.\n\nEd`,
+        label: 'Email 5 · Warm Close (+21d)',
+        subject: 'closing the loop',
+        body: `Hi ${first},\n\nLast note from me so I don't clutter your inbox. If you're already well covered for custom software builds, no worries at all. All the best with everything at ${shortCo}.\n\nBest,\nEd`,
       },
-      linkedin_dm: `Hi ${first} — ${hook} Quick non-pitch question: when custom software/portals or build rescues come up at ${shortCo}, do you have a local Dubai studio you trust or leave it offshore?`,
-      call_opener: `"Hi ${first}, Ed Cracknell here — fellow Dubai founder in Meydan (Samavik). Caught you at a bad moment, or have you got 45 seconds?"`,
-      whatsapp_perm: `Hey ${first}, Ed Cracknell here (Samavik, Meydan Dubai). Quick question on ${shortCo} — cool if I drop a 30-sec voice note?`,
+      linkedin_dm: `Hi ${first}, Ed here (British founder of Samavik L.L.C-FZ, a Dubai software studio in Meydan). Good to connect in case we can ever trade helpful intros in Dubai.`,
+      call_opener: `"Hi ${first}, Ed Cracknell here, fellow Dubai founder registered in Meydan Free Zone (Samavik). Have you got 30 seconds or did I catch you mid-meeting?"`,
+      whatsapp_perm: `Hi ${first}, Ed Cracknell here (Samavik, Dubai software studio in Meydan). Dropped you a brief email about trading intros with ${shortCo}, no rush at all.`,
       mx_warning: ['Microsoft 365', 'Mimecast', 'Proofpoint'].includes(c.mx_provider || ''),
     };
   }
@@ -303,15 +303,66 @@
     `;
   }
 
+  function computeSlotState() {
+    const holdersByLane = {};
+    const countByLane = {};
+    for (const c of state.companies) {
+      const lane = (c.partner_lane || '').trim();
+      if (!lane) continue;
+      countByLane[lane] = (countByLane[lane] || 0) + 1;
+      if (c.is_slot_holder) {
+        if (!holdersByLane[lane]) holdersByLane[lane] = [];
+        holdersByLane[lane].push(c);
+      }
+    }
+    return { holdersByLane, countByLane };
+  }
+
+  function renderSlotsStrip(slotState) {
+    const strip = $('slots-strip');
+    if (!strip) return;
+    const entries = Object.entries(slotState.holdersByLane);
+    const laneSel = $('filter-lane');
+    if (laneSel) {
+      const curVal = laneSel.value || 'ALL';
+      const lanes = Object.keys(slotState.countByLane).sort();
+      laneSel.innerHTML = `<option value="ALL">All Partner Lanes (${lanes.length})</option>` +
+        lanes.map((l) => {
+          const held = slotState.holdersByLane[l]?.length ? ' ★' : '';
+          return `<option value="${esc(l)}" ${curVal === l ? 'selected' : ''}>${esc(l)} (${slotState.countByLane[l]})${held}</option>`;
+        }).join('');
+    }
+    if (!entries.length) {
+      strip.innerHTML = `<span class="slots-lbl">Active Partner Slots:</span><span class="sub">None locked yet — click ★ Slot Holder on any active partner to guard against overlapping promises.</span>`;
+      return;
+    }
+    strip.innerHTML = `<span class="slots-lbl">Active Partner Slots (Protected):</span>` +
+      entries.map(([lane, holders]) =>
+        holders.map((h) => `<span class="slot-chip">★ ${esc(lane)} → ${esc(h.company)}</span>`).join('')
+      ).join('') +
+      `<span class="sub">Any other firm in a ★ lane is auto-flagged red (commission / standby build bench ONLY — no reverse referral promises).</span>`;
+  }
+
   function renderCompanies() {
     const q = $('search').value.trim().toLowerCase();
     const cf = $('filter-cluster').value;
+    const lf = $('filter-lane') ? $('filter-lane').value : 'ALL';
     const sf = $('filter-status').value;
     const today = todayISO();
+    const slotState = computeSlotState();
+    renderSlotsStrip(slotState);
 
     const filtered = state.companies.filter((c) => {
+      const lane = (c.partner_lane || '').trim();
+      const holders = lane ? (slotState.holdersByLane[lane] || []) : [];
+      const isHolder = Boolean(c.is_slot_holder);
+      const hasConflict = !isHolder && holders.length > 0;
+
       if (cf !== 'ALL' && c.cluster !== cf) return false;
+      if (lf !== 'ALL' && lane !== lf) return false;
       if (sf !== 'ALL' && c.status !== sf) return false;
+      if (state.quick.has('goldilocks') && (c.size_fit || 'goldilocks') !== 'goldilocks') return false;
+      if (state.quick.has('openlane') && hasConflict) return false;
       if (state.quick.has('meydan') && !c.meydan_neighbour) return false;
       if (state.quick.has('direct') && !String(c.email_status || '').includes('Direct Verified')) return false;
       if (state.quick.has('phone') && !c.phone) return false;
@@ -321,7 +372,7 @@
       }
       if (state.quick.has('active') && !ACTIVE_STAGES.includes(c.status)) return false;
       if (q) {
-        const hay = [c.company, c.contact_name, c.category, c.dubai_hub, c.website_intel, c.mx_provider, c.email, c.phone, c.notes].join(' ').toLowerCase();
+        const hay = [c.company, c.contact_name, c.category, c.partner_lane, c.what_they_do, c.dubai_hub, c.website_intel, c.mx_provider, c.email, c.phone, c.notes].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -341,7 +392,40 @@
         const wa = waNumber(c.phone);
         const seqOpen = Boolean(state.openSeq[c.id]);
         const curStep = Number(c.sequence_step || 0);
-        const cardClass = c.status === 'Pilot / Active Partner' || c.status === 'Won' ? 'active-partner' : c.meydan_neighbour ? 'meydan' : '';
+
+        const lane = (c.partner_lane || '').trim();
+        const laneCount = lane ? (slotState.countByLane[lane] || 1) : 1;
+        const holders = lane ? (slotState.holdersByLane[lane] || []) : [];
+        const isHolder = Boolean(c.is_slot_holder);
+        const conflictHolders = !isHolder ? holders.map((h) => h.company) : [];
+        const hasConflict = conflictHolders.length > 0;
+        const sizeFit = c.size_fit || 'goldilocks';
+
+        const cardClass = isHolder
+          ? 'slot-holder'
+          : hasConflict
+          ? 'slot-conflict'
+          : lane && laneCount === 1
+          ? 'lane-unique'
+          : c.meydan_neighbour
+          ? 'meydan'
+          : '';
+
+        const laneBadge = isHolder
+          ? `<span class="badge green">★ Slot Holder: ${esc(lane || c.cluster)}</span>`
+          : hasConflict
+          ? `<span class="badge red">⚠ Overlap w/ ${esc(conflictHolders.join(', '))} · ${esc(lane)}</span>`
+          : lane && laneCount === 1
+          ? `<span class="badge purple">Unique Open Lane: ${esc(lane)}</span>`
+          : lane
+          ? `<span class="badge amber">Open Sub-Lane: ${esc(lane)} (${laneCount} firms — pick 1)</span>`
+          : `<span class="badge">${esc(c.cluster)}</span>`;
+
+        const sizeBadge = sizeFit === 'goldilocks'
+          ? '<span class="badge green">Goldilocks Size</span>'
+          : sizeFit === 'enterprise'
+          ? '<span class="badge red">Large / Institutional</span>'
+          : '<span class="badge amber">Mid-Sized</span>';
 
         return `
         <article class="card ${cardClass}" data-id="${c.id}">
@@ -350,16 +434,18 @@
               <div class="title-row">
                 <span class="score ${c.fit_score >= 90 ? 'hi' : 'mid'}">${c.fit_score}/100</span>
                 <h3 class="company">${esc(c.company)}</h3>
-                ${c.meydan_neighbour ? '<span class="badge gold">Meydan Neighbour</span>' : ''}
-                <span class="badge">${esc(c.cluster)}</span>
+                ${laneBadge}
+                ${sizeBadge}
+                ${c.meydan_neighbour ? '<span class="badge gold">Meydan</span>' : ''}
                 <span class="badge ${isDirect ? 'green' : 'amber'}">${isDirect ? 'Direct Email Verified' : 'Verify Email via Apollo'}</span>
                 ${c.mx_provider ? `<span class="badge blue">MX: ${esc(c.mx_provider)}</span>` : ''}
-                <span class="badge">PCP Step ${curStep}/5</span>
+                <span class="badge">Step ${curStep}/5</span>
                 ${due ? '<span class="badge red">Follow-Up Due</span>' : ''}
               </div>
               <div class="meta">${esc(c.category)} · <strong>${esc(c.dubai_hub)}</strong>${c.est_size ? ` · Size: ${esc(c.est_size)}` : ''}</div>
             </div>
             <div class="act-grp">
+              <button type="button" class="btn ${isHolder ? 'btn-green' : ''}" data-act="toggle-slot" data-id="${c.id}" title="Mark as primary partner holding this sub-lane">${isHolder ? '★ Slot Holder' : '☆ Mark Slot'}</button>
               ${c.linkedin_url ? `<a class="btn" href="${esc(c.linkedin_url)}" target="_blank" rel="noopener">LinkedIn ↗</a>` : ''}
               ${c.website ? `<a class="btn" href="${esc(c.website)}" target="_blank" rel="noopener">Website ↗</a>` : ''}
               ${c.phone ? `<a class="btn" href="tel:${esc(c.phone)}">Call ☎</a>` : ''}
@@ -369,6 +455,10 @@
             </div>
           </div>
 
+          ${hasConflict ? `<div class="conflict-banner"><strong>⚠ Partner Conflict Guard:</strong> <strong>${esc(conflictHolders.join(', '))}</strong> already holds the <strong>${esc(lane)}</strong> partner slot. Do <strong>NOT</strong> promise reverse referrals here — keep outreach strictly to standby Dubai software studio + fair referral fee (or pause while ${esc(conflictHolders[0])} is active).</div>` : ''}
+
+          ${c.what_they_do ? `<div class="what-box"><strong>What They Actually Do:</strong> ${esc(c.what_they_do)}</div>` : ''}
+
           <div class="grid-2">
             <div class="box">
               <strong class="k">Decision Maker &amp; Direct Channels</strong>
@@ -376,17 +466,17 @@
               <div class="sub">Email: <code>${esc(c.email || '—')}</code>${c.phone ? ` · Phone: <code>${esc(c.phone)}</code>` : ''}</div>
             </div>
             <div class="box">
-              <strong class="k">Zero-Overlap Verification</strong>
+              <strong class="k">Zero-Overlap Verification &amp; Guardrails</strong>
               <div>${esc(c.non_dev_note || '—')}</div>
             </div>
           </div>
 
-          ${c.website_intel ? `<div class="intel-box"><strong>Checked Live Website Intel:</strong> ${esc(c.website_intel)}</div>` : ''}
+          ${c.website_intel ? `<div class="intel-box"><strong>Deep Website &amp; About-Page Audit:</strong> ${esc(c.website_intel)}</div>` : ''}
 
           <div class="card-actions">
             <div class="act-grp">
               <button type="button" class="btn ${seqOpen ? 'btn-bronze' : 'btn-primary'}" data-act="toggle-seq" data-id="${c.id}">
-                ${seqOpen ? 'Hide Bespoke 5-Step Sequence ▲' : `Open Bespoke 5-Step Sequence (Next: E${Math.min(5, curStep + 1)}) ▼`}
+                ${seqOpen ? 'Hide Bespoke Partner Sequence ▲' : `Open Bespoke Partner Sequence (Next: E${Math.min(5, curStep + 1)}) ▼`}
               </button>
             </div>
             <div class="act-grp">
@@ -602,6 +692,8 @@
     $('f-cluster').value = company?.cluster || 'Direct Client';
     $('f-deal-type').value = company?.deal_type || 'partner';
     $('f-category').value = company?.category || '';
+    $('f-lane').value = company?.partner_lane || '';
+    $('f-size-fit').value = company?.size_fit || 'goldilocks';
     $('f-hub').value = company?.dubai_hub || 'Dubai, UAE';
     $('f-size').value = company?.est_size || '';
     $('f-contact').value = company?.contact_name || '';
@@ -618,6 +710,8 @@
     $('f-next-action').value = company?.next_action || '';
     $('f-followup').value = company?.next_followup_date ? String(company.next_followup_date).slice(0, 10) : '';
     $('f-meydan').checked = Boolean(company?.meydan_neighbour);
+    $('f-slot-holder').checked = Boolean(company?.is_slot_holder);
+    $('f-what-they-do').value = company?.what_they_do || '';
     $('f-intel').value = company?.website_intel || '';
     $('f-nondev').value = company?.non_dev_note || '';
     $('f-notes').value = company?.notes || '';
@@ -776,7 +870,7 @@
     });
   });
 
-  ['search', 'filter-cluster', 'filter-status'].forEach((id) => $(id).addEventListener('input', renderCompanies));
+  ['search', 'filter-cluster', 'filter-lane', 'filter-status'].forEach((id) => $(id).addEventListener('input', renderCompanies));
 
   $('btn-add').addEventListener('click', () => openCompanyModal(null));
   $('btn-import').addEventListener('click', () => {
@@ -822,6 +916,15 @@
     try {
       if (act === 'edit') {
         openCompanyModal(state.companies.find((x) => x.id === id));
+      } else if (act === 'toggle-slot') {
+        const c = state.companies.find((x) => x.id === id);
+        if (!c) return;
+        const nextVal = !Boolean(c.is_slot_holder);
+        const res = await api('/api/crm/companies', { method: 'PATCH', body: JSON.stringify({ id, is_slot_holder: nextVal }) });
+        const idx = state.companies.findIndex((x) => x.id === id);
+        if (idx >= 0) state.companies[idx] = { ...state.companies[idx], ...res.company };
+        renderCompanies();
+        toast(nextVal ? `★ ${c.company} marked as active Slot Holder for ${c.partner_lane || c.cluster}` : `Removed Slot Holder flag from ${c.company}`);
       } else if (act === 'timeline') {
         await openTimeline(id);
       } else if (act === 'toggle-seq') {
@@ -963,6 +1066,8 @@
       cluster: $('f-cluster').value,
       deal_type: $('f-deal-type').value,
       category: $('f-category').value.trim(),
+      partner_lane: $('f-lane').value.trim(),
+      size_fit: $('f-size-fit').value,
       dubai_hub: $('f-hub').value.trim(),
       est_size: $('f-size').value.trim(),
       contact_name: $('f-contact').value.trim(),
@@ -979,6 +1084,8 @@
       next_action: $('f-next-action').value.trim(),
       next_followup_date: $('f-followup').value || null,
       meydan_neighbour: $('f-meydan').checked,
+      is_slot_holder: $('f-slot-holder').checked,
+      what_they_do: $('f-what-they-do').value.trim(),
       website_intel: $('f-intel').value.trim(),
       non_dev_note: $('f-nondev').value.trim(),
       notes: $('f-notes').value.trim(),

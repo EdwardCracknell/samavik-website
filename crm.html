@@ -69,18 +69,22 @@
     </header>
 
     <main class="container">
-      <!-- TAB 1: PIPELINE & BESPOKE 5-STEP PCP SEQUENCES -->
+      <!-- TAB 1: PIPELINE & BESPOKE PARTNER SEQUENCES -->
       <section id="pane-pipeline">
         <div class="kpis" id="kpis"></div>
+        <div class="slots-strip" id="slots-strip"></div>
 
         <div class="toolbar">
-          <input type="search" id="search" placeholder="Search company, decision maker, live website intel, MX, email, Dubai hub...">
+          <input type="search" id="search" placeholder="Search company, services, partner lane, decision maker, MX, email, Dubai hub...">
           <select id="filter-cluster" aria-label="Filter by vertical">
             <option value="ALL">All Verticals</option>
             <option value="IT & Cyber MSP">IT &amp; Cyber MSP</option>
             <option value="Meydan & UK-UAE Tax/Advisory">Meydan &amp; UK-UAE Tax/Advisory</option>
             <option value="UX, RevOps & Advisory">UX, RevOps &amp; Advisory</option>
             <option value="Direct Client">Direct Client</option>
+          </select>
+          <select id="filter-lane" aria-label="Filter by partner lane">
+            <option value="ALL">All Partner Lanes</option>
           </select>
           <select id="filter-status" aria-label="Filter by buyer milestone">
             <option value="ALL">All Stages</option>
@@ -95,9 +99,10 @@
             <option value="Do Not Contact">Do Not Contact</option>
           </select>
           <div class="pills">
-            <button type="button" class="pill" data-quick="meydan">Meydan Neighbours</button>
+            <button type="button" class="pill" data-quick="goldilocks">Goldilocks Size</button>
+            <button type="button" class="pill" data-quick="openlane">Open Lanes Only</button>
             <button type="button" class="pill" data-quick="direct">Direct Email Verified</button>
-            <button type="button" class="pill" data-quick="phone">Has Phone</button>
+            <button type="button" class="pill" data-quick="meydan">Meydan Neighbours</button>
             <button type="button" class="pill" data-quick="due">Follow-Up Due</button>
             <button type="button" class="pill" data-quick="active">Active Conversations</button>
           </div>
@@ -173,6 +178,14 @@
           </select>
         </label>
         <label>Category<input id="f-category" placeholder="e.g. Managed IT & Cyber MSP"></label>
+        <label>Partner Sub-Lane<input id="f-lane" placeholder="e.g. Managed IT / M365 / Azure"></label>
+        <label>Size Fit (Goldilocks)
+          <select id="f-size-fit">
+            <option value="goldilocks">Goldilocks Size (2–25 founder-led)</option>
+            <option value="mid">Mid-Sized (25–50)</option>
+            <option value="enterprise">Large / Institutional (50+)</option>
+          </select>
+        </label>
         <label>Dubai Hub / Location<input id="f-hub" placeholder="e.g. Meydan Free Zone / DIFC"></label>
         <label>Est. Size<input id="f-size" placeholder="e.g. 10-30"></label>
         <label>Decision Maker Name<input id="f-contact" placeholder="e.g. Jane Smith"></label>
@@ -217,7 +230,9 @@
         </label>
         <label>Next Action<input id="f-next-action" placeholder="e.g. Send Email 2 (No Ask) / Call Thu 10am"></label>
         <label>Next Follow-Up Date<input id="f-followup" type="date"></label>
-        <label class="chk-row span-2"><input id="f-meydan" type="checkbox"> Fellow Meydan Free Zone Neighbour</label>
+        <label class="chk-row"><input id="f-meydan" type="checkbox"> Fellow Meydan Free Zone Neighbour</label>
+        <label class="chk-row"><input id="f-slot-holder" type="checkbox"> ★ Active Primary Partner (Slot Holder for Lane)</label>
+        <label class="span-2">What They Actually Do (1-line plain English)<input id="f-what-they-do" placeholder="Exact core services they sell so we avoid competing promises..."></label>
         <label class="span-2">Verified Live Website Intel<textarea id="f-intel" rows="2" placeholder="Exact services, pricing, clients or quotes checked on their live website..."></textarea></label>
         <label class="span-2">Non-Dev / Qualification Note<input id="f-nondev" placeholder="Why zero overlap / good buyer..."></label>
         <label class="span-2">Notes<textarea id="f-notes" rows="2"></textarea></label>
