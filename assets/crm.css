@@ -216,15 +216,21 @@ input[type="search"], input[type="text"], input[type="email"], input[type="numbe
 .pill { padding: 5px 10px; font-size: 11.5px; border-radius: 99px; }
 .pill.active { background: var(--bronze); color: #fff; border-color: var(--bronze); }
 
-/* Cards */
-.cards { display: grid; gap: 12px; }
+/* Cards — strict minmax(0, 1fr) so narrow viewports never overflow horizontally */
+.cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 15px 17px;
   box-shadow: var(--shadow);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
+.card.buyer-hiring { border-left: 4px solid var(--bronze); }
+.card.buyer-funded { border-left: 4px solid var(--green); }
+.buyer-strip { border-color: var(--bronze); }
 .card.meydan { border-left: 4px solid var(--bronze); }
 .card.active-partner, .card.slot-holder { border-left: 4px solid var(--green); }
 .card.slot-conflict { border-left: 4px solid var(--red); }
@@ -312,6 +318,8 @@ input[type="search"], input[type="text"], input[type="email"], input[type="numbe
   border-radius: 8px;
   padding: 9px 11px;
   font-size: 12.5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .box strong.k {
   display: block;
@@ -407,9 +415,9 @@ input[type="search"], input[type="text"], input[type="email"], input[type="numbe
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }
-.act-grp { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.inline-next { min-width: 185px; }
-.inline-notes { min-width: 170px; }
+.act-grp { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; max-width: 100%; }
+.inline-next { min-width: 150px; flex: 1 1 160px; max-width: 240px; }
+.inline-notes { min-width: 140px; flex: 1 1 150px; max-width: 240px; }
 .inline-date { width: 132px; }
 .last-act { font-size: 11.5px; color: var(--ink-3); margin-top: 7px; }
 

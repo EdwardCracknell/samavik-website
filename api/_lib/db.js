@@ -62,6 +62,8 @@ export async function ensureSchema() {
   await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS what_they_do TEXT DEFAULT ''`;
   await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS size_fit TEXT DEFAULT 'goldilocks'`;
   await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS is_slot_holder BOOLEAN DEFAULT FALSE`;
+  await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS trigger_type TEXT DEFAULT ''`;
+  await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS trigger_url TEXT DEFAULT ''`;
 
   await sql`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_crm_companies_company_lower

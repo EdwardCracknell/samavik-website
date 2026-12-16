@@ -50,8 +50,13 @@
     inquiries: [],
     aeo: [],
     quick: new Set(),
+    bquick: new Set(),
     openSeq: {}, // companyId -> active step key ('e1'..'whatsapp_perm')
   };
+
+  function isDirectBuyer(c) {
+    return c.deal_type === 'direct_client' || c.cluster === 'Direct Client';
+  }
 
   const $ = (id) => document.getElementById(id);
 
@@ -221,6 +226,7 @@
 
   function renderAll() {
     renderKPIs();
+    renderBuyers();
     renderCompanies();
     renderFollowups();
     renderInquiries();
@@ -229,15 +235,24 @@
   }
 
   function renderKPIs() {
-    const list = state.companies;
-    const meydan = list.filter((c) => c.meydan_neighbour).length;
-    const contacted = list.filter((c) => !['Not Contacted', 'Not Sent'].includes(c.status)).length;
-    const active = list.filter((c) => ACTIVE_STAGES.includes(c.status) || c.status === 'Won').length;
+    const buyers = state.companies.filter(isDirectBuyer);
+    const partners = state.companies.filter((c) => !isDirectBuyer(c));
+
+    const meydan = partners.filter((c) => c.meydan_neighbour).length;
+    const pContacted = partners.filter((c) => !['Not Contacted', 'Not Sent'].includes(c.status)).length;
+    const pActive = partners.filter((c) => ACTIVE_STAGES.includes(c.status) || c.status === 'Won').length;
     const fq = computeFollowups();
     const urgent = fq.overdue.length + fq.dueToday.length + fq.missingNext.length + fq.stalled.length;
-    const pipeAed = list.reduce((acc, c) => acc + (!['Lost', 'Do Not Contact'].includes(c.status) ? Number(c.est_value_aed || 0) : 0), 0);
+    const pPipeAed = partners.reduce((acc, c) => acc + (!['Lost', 'Do Not Contact'].includes(c.status) ? Number(c.est_value_aed || 0) : 0), 0);
 
-    $('count-companies').textContent = list.length;
+    const bHiring = buyers.filter((c) => c.trigger_type === 'hiring_now').length;
+    const bFunded = buyers.filter((c) => c.trigger_type === 'freshly_funded').length;
+    const bContacted = buyers.filter((c) => !['Not Contacted', 'Not Sent'].includes(c.status)).length;
+    const bActive = buyers.filter((c) => ACTIVE_STAGES.includes(c.status) || c.status === 'Won').length;
+    const bPipeAed = buyers.reduce((acc, c) => acc + (!['Lost', 'Do Not Contact'].includes(c.status) ? Number(c.est_value_aed || 0) : 0), 0);
+
+    if ($('count-buyers')) $('count-buyers').textContent = buyers.length;
+    $('count-companies').textContent = partners.length;
     $('count-inquiries').textContent = state.inquiries.filter((x) => x.status === 'new').length;
     const aeoDone = state.aeo.filter((x) => x.completed).length;
     $('count-aeo').textContent = `${aeoDone}/${state.aeo.length}`;
@@ -246,13 +261,24 @@
     badge.textContent = urgent;
     badge.classList.toggle('hidden', urgent === 0);
 
+    if ($('buyer-kpis')) {
+      $('buyer-kpis').innerHTML = `
+        <div class="kpi"><div class="v">${buyers.length}</div><div class="k">Direct Buyers</div></div>
+        <div class="kpi"><div class="v">${bHiring}</div><div class="k">Hiring Devs Now</div></div>
+        <div class="kpi"><div class="v">${bFunded}</div><div class="k">Freshly Funded</div></div>
+        <div class="kpi"><div class="v">${bContacted}</div><div class="k">Contacted</div></div>
+        <div class="kpi"><div class="v">${bActive}</div><div class="k">Active Deals</div></div>
+        <div class="kpi"><div class="v">AED ${bPipeAed.toLocaleString()}</div><div class="k">Est. Direct Pipeline</div></div>
+      `;
+    }
+
     $('kpis').innerHTML = `
-      <div class="kpi"><div class="v">${list.length}</div><div class="k">Verified Accounts</div></div>
+      <div class="kpi"><div class="v">${partners.length}</div><div class="k">Partner Accounts</div></div>
       <div class="kpi"><div class="v">${meydan}</div><div class="k">Meydan Neighbours</div></div>
-      <div class="kpi"><div class="v">${contacted}</div><div class="k">Contacted</div></div>
-      <div class="kpi"><div class="v">${active}</div><div class="k">Active / Partners</div></div>
+      <div class="kpi"><div class="v">${pContacted}</div><div class="k">Contacted</div></div>
+      <div class="kpi"><div class="v">${pActive}</div><div class="k">Active Partners</div></div>
       <div class="kpi"><div class="v">${urgent}</div><div class="k">Follow-Up Alerts</div></div>
-      <div class="kpi"><div class="v">AED ${pipeAed.toLocaleString()}</div><div class="k">Est. Pipeline</div></div>
+      <div class="kpi"><div class="v">AED ${pPipeAed.toLocaleString()}</div><div class="k">Est. Partner Pipeline</div></div>
     `;
   }
 
@@ -303,10 +329,130 @@
     `;
   }
 
+  function renderBuyers() {
+    const box = $('buyer-cards');
+    if (!box) return;
+    const q = ($('buyer-search')?.value || '').trim().toLowerCase();
+    const tf = $('buyer-filter-trigger')?.value || 'ALL';
+    const sf = $('buyer-filter-status')?.value || 'ALL';
+    const today = todayISO();
+
+    const filtered = state.companies.filter((c) => {
+      if (!isDirectBuyer(c)) return false;
+      if (tf !== 'ALL' && (c.trigger_type || '') !== tf) return false;
+      if (sf !== 'ALL' && c.status !== sf) return false;
+      if (state.bquick.has('hiring_now') && c.trigger_type !== 'hiring_now') return false;
+      if (state.bquick.has('freshly_funded') && c.trigger_type !== 'freshly_funded') return false;
+      if (state.bquick.has('goldilocks') && (c.size_fit || 'goldilocks') !== 'goldilocks') return false;
+      if (state.bquick.has('direct') && !String(c.email_status || '').includes('Direct Verified')) return false;
+      if (state.bquick.has('unsent') && c.status !== 'Not Contacted') return false;
+      if (q) {
+        const hay = [c.company, c.contact_name, c.category, c.partner_lane, c.what_they_do, c.dubai_hub, c.website_intel, c.email, c.notes].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      box.innerHTML = `<div class="card"><p class="sub">No direct buyers match your filters.</p></div>`;
+      return;
+    }
+
+    box.innerHTML = filtered
+      .map((c) => {
+        const isDirect = String(c.email_status || '').includes('Direct Verified');
+        const fd = c.next_followup_date ? String(c.next_followup_date).slice(0, 10) : '';
+        const due = fd && fd <= today && !TERMINAL_STAGES.includes(c.status);
+        const wa = waNumber(c.phone);
+        const seqOpen = Boolean(state.openSeq[c.id]);
+        const curStep = Number(c.sequence_step || 0);
+        const trig = c.trigger_type || 'hiring_now';
+        const sizeFit = c.size_fit || 'goldilocks';
+
+        const trigBadge = trig === 'hiring_now'
+          ? `<span class="badge gold">Hiring Now · ${esc(c.partner_lane || 'Senior Engineer')}</span>`
+          : trig === 'freshly_funded'
+          ? `<span class="badge green">Freshly Funded · ${esc(c.partner_lane || 'Seed / Pre-Seed')}</span>`
+          : `<span class="badge blue">${esc(c.partner_lane || 'Direct Buyer')}</span>`;
+
+        const sizeBadge = sizeFit === 'goldilocks'
+          ? '<span class="badge green">Goldilocks Size</span>'
+          : sizeFit === 'enterprise'
+          ? '<span class="badge red">Large</span>'
+          : '<span class="badge amber">Mid-Sized</span>';
+
+        const cardClass = trig === 'freshly_funded' ? 'buyer-funded' : 'buyer-hiring';
+
+        return `
+        <article class="card ${cardClass}" data-id="${c.id}">
+          <div class="card-top">
+            <div>
+              <div class="title-row">
+                <span class="score ${c.fit_score >= 90 ? 'hi' : 'mid'}">${c.fit_score}/100</span>
+                <h3 class="company">${esc(c.company)}</h3>
+                ${trigBadge}
+                ${sizeBadge}
+                <span class="badge ${isDirect ? 'green' : 'amber'}">${isDirect ? 'Direct Email Verified' : 'Verify Email via Apollo'}</span>
+                ${c.mx_provider ? `<span class="badge blue">MX: ${esc(c.mx_provider)}</span>` : ''}
+                <span class="badge">Step ${curStep}/5</span>
+                ${due ? '<span class="badge red">Follow-Up Due</span>' : ''}
+              </div>
+              <div class="meta">${esc(c.category)} · <strong>${esc(c.dubai_hub)}</strong>${c.est_size ? ` · Size: ${esc(c.est_size)}` : ''}</div>
+            </div>
+            <div class="act-grp">
+              ${c.trigger_url ? `<a class="btn btn-bronze" href="${esc(c.trigger_url)}" target="_blank" rel="noopener">${trig === 'hiring_now' ? 'Live Job Ad ↗' : 'Funding News ↗'}</a>` : ''}
+              ${c.linkedin_url ? `<a class="btn" href="${esc(c.linkedin_url)}" target="_blank" rel="noopener">LinkedIn ↗</a>` : ''}
+              ${c.website ? `<a class="btn" href="${esc(c.website)}" target="_blank" rel="noopener">Website ↗</a>` : ''}
+              ${c.phone ? `<a class="btn" href="tel:${esc(c.phone)}">Call ☎</a>` : ''}
+              ${wa ? `<a class="btn btn-green" href="https://wa.me/${wa}?text=${encodeURIComponent(getSeqObj(c).whatsapp_perm || '')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+              <button type="button" class="btn" data-act="timeline" data-id="${c.id}">Timeline (${c.interaction_count || 0})</button>
+              <button type="button" class="btn" data-act="edit" data-id="${c.id}">Edit</button>
+            </div>
+          </div>
+
+          ${c.what_they_do ? `<div class="what-box"><strong>What They Build &amp; Tech Stack:</strong> ${esc(c.what_they_do)}</div>` : ''}
+
+          <div class="grid-2">
+            <div class="box">
+              <strong class="k">Founder / CTO &amp; Direct Channels</strong>
+              <div><strong>${esc(c.contact_name || '—')}</strong>${c.contact_title ? ` — ${esc(c.contact_title)}` : ''}</div>
+              <div class="sub">Email: <code>${esc(c.email || '—')}</code>${c.phone ? ` · Phone: <code>${esc(c.phone)}</code>` : ''}</div>
+            </div>
+            <div class="box">
+              <strong class="k">Why Samavik B2B Bridge Wins Here</strong>
+              <div>${esc(c.non_dev_note || 'Zero 2-year UAE visa, gratuity, or recruiter fee — try Samavik B2B on a 2-4 week sprint while interviewing.')}</div>
+            </div>
+          </div>
+
+          ${c.website_intel ? `<div class="intel-box"><strong>Verified Buying Signal &amp; Intel:</strong> ${esc(c.website_intel)}</div>` : ''}
+
+          <div class="card-actions">
+            <div class="act-grp">
+              <button type="button" class="btn ${seqOpen ? 'btn-bronze' : 'btn-primary'}" data-act="toggle-seq" data-id="${c.id}">
+                ${seqOpen ? 'Hide B2B Outreach Sequence ▲' : `Open B2B Outreach Sequence (Next: E${Math.min(5, curStep + 1)}) ▼`}
+              </button>
+            </div>
+            <div class="act-grp">
+              <select data-act="status" data-id="${c.id}" aria-label="Buyer Stage">
+                ${STAGES.map((s) => `<option value="${s}" ${c.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+              <input class="inline-next" type="text" value="${esc(c.next_action)}" placeholder="Next action..." data-act="next_action" data-id="${c.id}">
+              <input class="inline-date" type="date" value="${esc(fd)}" data-act="followup" data-id="${c.id}" title="Next follow-up date">
+              <input class="inline-notes" type="text" value="${esc(c.notes)}" placeholder="Notes..." data-act="notes" data-id="${c.id}">
+            </div>
+          </div>
+          ${renderSequenceDrawer(c)}
+          ${c.last_summary ? `<div class="last-act">Latest logged touch: ${esc(c.last_summary)}</div>` : ''}
+        </article>`;
+      })
+      .join('');
+  }
+
   function computeSlotState() {
     const holdersByLane = {};
     const countByLane = {};
     for (const c of state.companies) {
+      if (isDirectBuyer(c)) continue;
       const lane = (c.partner_lane || '').trim();
       if (!lane) continue;
       countByLane[lane] = (countByLane[lane] || 0) + 1;
@@ -353,6 +499,7 @@
     renderSlotsStrip(slotState);
 
     const filtered = state.companies.filter((c) => {
+      if (isDirectBuyer(c)) return false;
       const lane = (c.partner_lane || '').trim();
       const holders = lane ? (slotState.holdersByLane[lane] || []) : [];
       const isHolder = Boolean(c.is_slot_holder);
@@ -553,13 +700,11 @@
         </div>
 
         <div class="play-card">
-          <h3>5-Email PCP Discipline &amp; Daily Power Block</h3>
+          <h3>Direct Buyer B2B Bridge (Try-Before-You-Hire)</h3>
           <ul>
-            <li><strong>Email 1 (Day 0 — Perception):</strong> Lowercase subject, ZERO links, ZERO PDFs, ZERO meeting ask. Prove you read their site + 1-2-3 question.</li>
-            <li><strong>Emails 2 &amp; 3 (+3–4d, +7–8d):</strong> <strong>ZERO ASK deliberately.</strong> Breaks spam scripts and builds disproportionate peer authority.</li>
-            <li><strong>Email 4 (+12–14d):</strong> Kazanjy <em>Data-Light</em> micro-proof (48-hr read-only audit/verdict — zero switching).</li>
-            <li><strong>Email 5 (+20–22d):</strong> Father Frame permission to say <em>"no"</em> or <em>"check back in April"</em>.</li>
-            <li><strong>Timing:</strong> Tue–Thu, 07:30–09:00 Dubai time. Run in <strong>Cohorts of 10</strong> (15m roleplay → 30m outreach → 15m CRM logging + next dates).</li>
+            <li><strong>The Unfair Advantage:</strong> Hiring a senior dev in Dubai costs AED 6k–12k visa/EID fees, 15–20% recruiter fees, medical insurance, gratuity, and a 2-year employment commitment before seeing them ship real code.</li>
+            <li><strong>Samavik's Offer:</strong> Contract Samavik L.L.C-FZ (already licensed in Meydan) B2B for a <strong>2–4 week sprint or trial milestone</strong> while interviewing — zero visa risk, zero employment hassle, 100% GitHub/IP ownership, clean handover to your internal hire when found (or keep us on if it clicks).</li>
+            <li><strong>No-BS Cadence:</strong> Email 1 (specific open role + product + B2B trial offer, zero links/PDF) → Email 2 (+4d, zero ask, Meydan B2B vs 2-year visa math) → Email 3 (+8d, live shipped proof in their stack) → Email 4 (+14d, free 15-min technical review or 1-week trial sprint) → Email 5 (+21d, warm close).</li>
           </ul>
         </div>
 
@@ -693,6 +838,8 @@
     $('f-deal-type').value = company?.deal_type || 'partner';
     $('f-category').value = company?.category || '';
     $('f-lane').value = company?.partner_lane || '';
+    if ($('f-trigger-type')) $('f-trigger-type').value = company?.trigger_type || '';
+    if ($('f-trigger-url')) $('f-trigger-url').value = company?.trigger_url || '';
     $('f-size-fit').value = company?.size_fit || 'goldilocks';
     $('f-hub').value = company?.dubai_hub || 'Dubai, UAE';
     $('f-size').value = company?.est_size || '';
@@ -753,7 +900,10 @@
 
   function switchTab(tabName) {
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
-    ['pipeline', 'followups', 'inquiries', 'playbook', 'aeo'].forEach((p) => $(`pane-${p}`).classList.toggle('hidden', p !== tabName));
+    ['buyers', 'pipeline', 'followups', 'inquiries', 'playbook', 'aeo'].forEach((p) => {
+      const el = $(`pane-${p}`);
+      if (el) el.classList.toggle('hidden', p !== tabName);
+    });
   }
 
   function csvCell(v) {
@@ -861,7 +1011,7 @@
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
-  document.querySelectorAll('.pill').forEach((pill) => {
+  document.querySelectorAll('.pill:not(.buyer-pill)').forEach((pill) => {
     pill.addEventListener('click', () => {
       const k = pill.dataset.quick;
       if (state.quick.has(k)) { state.quick.delete(k); pill.classList.remove('active'); }
@@ -870,7 +1020,19 @@
     });
   });
 
+  document.querySelectorAll('.buyer-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      const k = pill.dataset.bquick;
+      if (state.bquick.has(k)) { state.bquick.delete(k); pill.classList.remove('active'); }
+      else { state.bquick.add(k); pill.classList.add('active'); }
+      renderBuyers();
+    });
+  });
+
   ['search', 'filter-cluster', 'filter-lane', 'filter-status'].forEach((id) => $(id).addEventListener('input', renderCompanies));
+  ['buyer-search', 'buyer-filter-trigger', 'buyer-filter-status'].forEach((id) => {
+    if ($(id)) $(id).addEventListener('input', renderBuyers);
+  });
 
   $('btn-add').addEventListener('click', () => openCompanyModal(null));
   $('btn-import').addEventListener('click', () => {
@@ -935,15 +1097,18 @@
           const nextNum = Math.min(5, Math.max(1, Number(c?.sequence_step || 0) + 1));
           state.openSeq[id] = `e${nextNum}`;
         }
+        renderBuyers();
         renderCompanies();
       } else if (act === 'seq-tab') {
         state.openSeq[id] = key;
+        renderBuyers();
         renderCompanies();
       } else if (act === 'jump-seq') {
         const c = state.companies.find((x) => x.id === id);
         const nextNum = Math.min(5, Math.max(1, Number(c?.sequence_step || 0) + 1));
         state.openSeq[id] = `e${nextNum}`;
-        switchTab('pipeline');
+        switchTab(c && isDirectBuyer(c) ? 'buyers' : 'pipeline');
+        renderBuyers();
         renderCompanies();
         const card = document.querySelector(`article.card[data-id="${id}"]`);
         if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1067,6 +1232,8 @@
       deal_type: $('f-deal-type').value,
       category: $('f-category').value.trim(),
       partner_lane: $('f-lane').value.trim(),
+      trigger_type: $('f-trigger-type') ? $('f-trigger-type').value : '',
+      trigger_url: $('f-trigger-url') ? $('f-trigger-url').value.trim() : '',
       size_fit: $('f-size-fit').value,
       dubai_hub: $('f-hub').value.trim(),
       est_size: $('f-size').value.trim(),

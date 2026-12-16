@@ -60,7 +60,8 @@
       </div>
 
       <nav class="tabs" aria-label="CRM Modules">
-        <button type="button" class="tab active" data-tab="pipeline">Pipeline (<span id="count-companies">0</span>)</button>
+        <button type="button" class="tab active" data-tab="buyers">Direct Buyers · Hiring / Funded (<span id="count-buyers">0</span>)</button>
+        <button type="button" class="tab" data-tab="pipeline">Partners (<span id="count-companies">0</span>)</button>
         <button type="button" class="tab" data-tab="followups">Follow-Ups <span id="badge-followups" class="tab-badge hidden">0</span></button>
         <button type="button" class="tab" data-tab="inquiries">Enquiries (<span id="count-inquiries">0</span>)</button>
         <button type="button" class="tab" data-tab="playbook">Playbook &amp; Objections</button>
@@ -69,8 +70,50 @@
     </header>
 
     <main class="container">
-      <!-- TAB 1: PIPELINE & BESPOKE PARTNER SEQUENCES -->
-      <section id="pane-pipeline">
+      <!-- TAB 0: DIRECT BUYERS (ACTIVELY HIRING DEVS IN DUBAI & FRESHLY FUNDED STARTUPS) -->
+      <section id="pane-buyers">
+        <div class="kpis" id="buyer-kpis"></div>
+        <div class="slots-strip buyer-strip">
+          <span class="slots-lbl">Samavik B2B Edge:</span>
+          <span class="slot-chip">Zero 2-Year UAE Visa / Gratuity / Recruiter Fee</span>
+          <span class="slot-chip">Already Licensed in Meydan (AED / GBP / EUR / USD B2B Invoice)</span>
+          <span class="sub">Contract Samavik for a 2–4 week sprint or trial milestone while interviewing — zero employment risk, 100% client GitHub/IP ownership.</span>
+        </div>
+
+        <div class="toolbar">
+          <input type="search" id="buyer-search" placeholder="Search startup, open role, tech stack (Next.js, React Native, Rails, AI), founder, funding...">
+          <select id="buyer-filter-trigger" aria-label="Filter by buying trigger">
+            <option value="ALL">All Buying Triggers</option>
+            <option value="hiring_now">Hiring Senior Dev Now</option>
+            <option value="freshly_funded">Freshly Funded (Seed / Pre-Seed)</option>
+            <option value="direct_inbound">Website / Direct Inbound</option>
+          </select>
+          <select id="buyer-filter-status" aria-label="Filter direct buyers by stage">
+            <option value="ALL">All Stages</option>
+            <option value="Not Contacted">Not Contacted</option>
+            <option value="Contacted">Contacted</option>
+            <option value="Replied">Replied</option>
+            <option value="In Conversation">In Conversation</option>
+            <option value="Demo / Scope Booked">Demo / Scope Booked</option>
+            <option value="Pilot / Active Partner">Pilot / Active Partner</option>
+            <option value="Won">Won</option>
+            <option value="Lost">Lost</option>
+            <option value="Do Not Contact">Do Not Contact</option>
+          </select>
+          <div class="pills">
+            <button type="button" class="pill buyer-pill" data-bquick="hiring_now">Hiring Now</button>
+            <button type="button" class="pill buyer-pill" data-bquick="freshly_funded">Freshly Funded</button>
+            <button type="button" class="pill buyer-pill" data-bquick="goldilocks">Goldilocks Size</button>
+            <button type="button" class="pill buyer-pill" data-bquick="direct">Direct Email Verified</button>
+            <button type="button" class="pill buyer-pill" data-bquick="unsent">Not Contacted</button>
+          </div>
+        </div>
+
+        <div id="buyer-cards" class="cards"></div>
+      </section>
+
+      <!-- TAB 1: PARTNERS & CONFLICT GUARD -->
+      <section id="pane-pipeline" class="hidden">
         <div class="kpis" id="kpis"></div>
         <div class="slots-strip" id="slots-strip"></div>
 
@@ -178,7 +221,17 @@
           </select>
         </label>
         <label>Category<input id="f-category" placeholder="e.g. Managed IT & Cyber MSP"></label>
-        <label>Partner Sub-Lane<input id="f-lane" placeholder="e.g. Managed IT / M365 / Azure"></label>
+        <label>Partner Sub-Lane / Open Role<input id="f-lane" placeholder="e.g. Hiring: Senior Full-Stack (Next.js) or Managed IT"></label>
+        <label>Buying Trigger (Direct Clients)
+          <select id="f-trigger-type">
+            <option value="">None (Partner Target)</option>
+            <option value="hiring_now">Hiring Senior Dev Now</option>
+            <option value="freshly_funded">Freshly Funded Startup</option>
+            <option value="broken_app">Broken App / Stalled Build</option>
+            <option value="direct_inbound">Direct Inbound Enquiry</option>
+          </select>
+        </label>
+        <label>Job Ad / Funding Source URL<input id="f-trigger-url" placeholder="https://..."></label>
         <label>Size Fit (Goldilocks)
           <select id="f-size-fit">
             <option value="goldilocks">Goldilocks Size (2–25 founder-led)</option>

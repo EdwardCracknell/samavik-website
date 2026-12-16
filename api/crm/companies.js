@@ -89,7 +89,8 @@ export default async function handler(req, res) {
             email, email_status, phone, linkedin_url, website, website_status, mx_provider,
             website_intel, non_dev_note, fit_score, deal_type, est_value_aed,
             custom_hook, status, next_action, next_followup_date, loss_reason,
-            bespoke_sequence, notes, partner_lane, what_they_do, size_fit, is_slot_holder
+            bespoke_sequence, notes, partner_lane, what_they_do, size_fit, is_slot_holder,
+            trigger_type, trigger_url
           )
           VALUES (
             ${company},
@@ -124,7 +125,9 @@ export default async function handler(req, res) {
             ${cleanStr(item.partner_lane, 120)},
             ${cleanStr(item.what_they_do, 500)},
             ${cleanStr(item.size_fit, 30) || 'goldilocks'},
-            ${Boolean(item.is_slot_holder)}
+            ${Boolean(item.is_slot_holder)},
+            ${cleanStr(item.trigger_type, 40)},
+            ${cleanStr(item.trigger_url, 500)}
           )
           ON CONFLICT (LOWER(company)) DO UPDATE SET
             category = COALESCE(NULLIF(EXCLUDED.category, ''), crm_companies.category),
@@ -220,6 +223,8 @@ export default async function handler(req, res) {
           what_they_do = ${body.what_they_do !== undefined ? cleanStr(body.what_they_do, 500) : cur.what_they_do || ''},
           size_fit = ${body.size_fit !== undefined ? cleanStr(body.size_fit, 30) : cur.size_fit || 'goldilocks'},
           is_slot_holder = ${body.is_slot_holder !== undefined ? Boolean(body.is_slot_holder) : Boolean(cur.is_slot_holder)},
+          trigger_type = ${body.trigger_type !== undefined ? cleanStr(body.trigger_type, 40) : cur.trigger_type || ''},
+          trigger_url = ${body.trigger_url !== undefined ? cleanStr(body.trigger_url, 500) : cur.trigger_url || ''},
           updated_at = NOW()
         WHERE id = ${id}
         RETURNING *
