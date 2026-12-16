@@ -1,14 +1,14 @@
 // Vercel serverless function for the contact form.
 // Needs RESEND_API_KEY in the Vercel project's environment variables (Production). Without it every message fails.
-// CONTACT_FROM is the sender. Until samavik.com is verified in Resend it must stay Resend's test sender, which only
-// delivers to the address the Resend account was opened with; after that set it to an address at samavik.com.
+// Also records inbound enquiries in Samavik's Neon Postgres CRM (best-effort; never blocks email delivery).
+import { ensureSchema, getSql } from './_lib/db.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { name, email, message } = req.body;
+  const { name, email, message } = req.body || {};
 
   if (!name || !email || !message) {
     return res.status(400).json({ error: 'All fields are required' });
@@ -20,6 +20,20 @@ export default async function handler(req, res) {
 
   if (name.length > 200 || email.length > 320 || message.length > 5000) {
     return res.status(400).json({ error: 'Input too long' });
+  }
+
+  // Record in CRM Postgres best-effort so inbound leads are never lost
+  if (process.env.DATABASE_URL) {
+    try {
+      await ensureSchema();
+      const sql = getSql();
+      await sql`
+        INSERT INTO crm_inquiries (name, email, message, source)
+        VALUES (${String(name).trim()}, ${String(email).trim()}, ${String(message).trim()}, 'samavik.com')
+      `;
+    } catch (dbErr) {
+      console.error(`contact: CRM DB insert failed (non-blocking): ${dbErr?.message}`);
+    }
   }
 
   if (!process.env.RESEND_API_KEY) {

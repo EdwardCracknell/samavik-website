@@ -1,27 +1,43 @@
 User-agent: *
 Allow: /
+Disallow: /crm
+Disallow: /api/
 
-# Explicitly welcome AI search & retrieval crawlers
+# Explicitly welcome AI search & retrieval crawlers (public pages only)
 User-agent: OAI-SearchBot
 Allow: /
+Disallow: /crm
+Disallow: /api/
 
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /crm
+Disallow: /api/
 
 User-agent: GPTBot
 Allow: /
+Disallow: /crm
+Disallow: /api/
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /crm
+Disallow: /api/
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /crm
+Disallow: /api/
 
 User-agent: Claude-SearchBot
 Allow: /
+Disallow: /crm
+Disallow: /api/
 
 User-agent: Google-Extended
 Allow: /
+Disallow: /crm
+Disallow: /api/
 
 Sitemap: https://samavik.com/sitemap.xml
 # Machine-readable entity summary: https://samavik.com/llms.txt

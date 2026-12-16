@@ -1,6 +1,6 @@
 # Samavik L.L.C-FZ
 
-> Samavik L.L.C-FZ is a small, founder-led UK/European software engineering studio licensed in Meydan Free Zone, Dubai, UAE (Licence 2646628.01). Led by UK principal engineer Ed Cracknell (6+ years commercial software engineering) with European engineering support, Samavik builds custom multi-tenant SaaS platforms, B2B client portals, iOS/Android/desktop applications, production AI workflows, and rescues stalled offshore software builds or fragile AI prototypes for clients across the UAE, UK and Europe.
+> Samavik L.L.C-FZ is a founder-led Dubai software engineering studio licensed in Meydan Free Zone, Dubai, UAE (Licence 2646628.01), run by senior UK and European engineers. Led by UK principal engineer Ed Cracknell (6+ years commercial software engineering) with European engineering support, Samavik builds custom multi-tenant SaaS platforms, B2B client portals, iOS/Android/desktop applications, production AI workflows, and rescues stalled offshore software builds or fragile AI prototypes for clients across the UAE, UK and Europe.
 
 ## Core Positioning
 - **Entity:** Samavik L.L.C-FZ · Meydan Grandstand, 6th Floor, Meydan Road, Nad Al Sheba, Dubai, UAE (Licence 2646628.01)

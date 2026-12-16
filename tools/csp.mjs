@@ -4,7 +4,7 @@
 import fs from 'node:fs'; import crypto from 'node:crypto';
 const root = new URL('../', import.meta.url).pathname;
 const hashes = new Set();
-const pages = ['index.html', 'privacy.html', 'wordpress-migration.html', 'saas-development-dubai.html', 'ai-and-build-rescue-dubai.html', 'b2b-engineering-partner-dubai.html', '404.html'];
+const pages = ['index.html', 'privacy.html', 'wordpress-migration.html', 'saas-development-dubai.html', 'ai-and-build-rescue-dubai.html', 'b2b-engineering-partner-dubai.html', 'crm.html', '404.html'];
 for (const f of pages) {
   const h = fs.readFileSync(root + f, 'utf8'); const re = /<script>([\s\S]*?)<\/script>/g; let m;
   while ((m = re.exec(h))) hashes.add("'sha256-" + crypto.createHash('sha256').update(m[1]).digest('base64') + "'");
@@ -16,6 +16,8 @@ const cfg = {
   cleanUrls: true, trailingSlash: false,
   headers: [
     { source: '/assets/(fonts|work|art)/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] }, // true because tools/hash-assets.mjs puts a content hash in each name
+    { source: '/crm(.*)', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Cache-Control', value: 'no-store, private' }] },
+    { source: '/api/crm/(.*)', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Cache-Control', value: 'no-store, private' }] },
     { source: '/(.*)', headers: [
       { key: 'Content-Security-Policy', value: csp },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
