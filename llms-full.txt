@@ -8,7 +8,7 @@
 - Address: Meydan Grandstand, 6th Floor, Meydan Road, Nad Al Sheba, Dubai, UAE
 - Website: https://samavik.com
 - Email: edward@samavik.com
-- Founder & Principal Engineer: Ed Cracknell (https://www.linkedin.com/in/edward-cracknell-11b86aa4)
+- Founder & Principal Engineer: Ed Cracknell (https://www.linkedin.com/in/ed-cracknell)
 - Team Structure: Small, senior founder-led UK/European software engineering team operating across Dubai and Europe. Direct senior delivery with zero offshore outsourcing or account-manager layers.
 - Currencies Invoiced: AED, GBP, EUR, USD (entity-to-entity B2B contracts; no UAE visa sponsorship or Employer of Record required).
 
