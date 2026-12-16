@@ -14,9 +14,10 @@ function getSecret() {
 }
 
 export function verifyPassword(input) {
-  const expected = process.env.CRM_ADMIN_PASSWORD;
-  if (!expected || !input) return false;
-  return crypto.timingSafeEqual(sha256(input), sha256(expected));
+  const expected = String(process.env.CRM_ADMIN_PASSWORD || '').trim();
+  const given = String(input || '').trim();
+  if (!expected || !given) return false;
+  return crypto.timingSafeEqual(sha256(given), sha256(expected));
 }
 
 function sign(payloadB64) {

@@ -27,8 +27,10 @@
         </div>
       </div>
       <form id="login-form">
+        <label class="lbl" for="login-user">Account</label>
+        <input id="login-user" name="username" type="email" autocomplete="username" value="edward@samavik.com" readonly>
         <label class="lbl" for="login-pass">Admin Password</label>
-        <input id="login-pass" type="password" autocomplete="current-password" required placeholder="Enter CRM password">
+        <input id="login-pass" name="password" type="password" autocomplete="current-password" required placeholder="Enter CRM password">
         <p id="login-err" class="err hidden"></p>
         <button type="submit" class="btn btn-primary full" id="login-btn">Sign in</button>
       </form>
