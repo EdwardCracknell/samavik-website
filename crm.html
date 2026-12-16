@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Samavik CRM &amp; Marketing</title>
+  <title>Samavik CRM &amp; Sales Command Center</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#101113">
   <meta name="color-scheme" content="dark">
@@ -41,37 +41,40 @@
   <!-- AUTHENTICATED APP -->
   <div id="app-view" class="hidden">
     <header class="topbar">
-      <div class="brand-lockup">
-        <a href="/" class="mark" aria-label="Samavik Home">S</a>
-        <div>
-          <h1>Samavik CRM &amp; Marketing</h1>
-          <p class="sub">Samavik L.L.C-FZ · Live Neon Postgres Backend</p>
+      <div class="topbar-row">
+        <div class="brand-lockup">
+          <a href="/" class="mark" aria-label="Samavik Home">S</a>
+          <div>
+            <h1>Samavik CRM &amp; Sales OS</h1>
+            <p class="sub">Samavik L.L.C-FZ · Bespoke 5-Step PCP Outreach · Neon Postgres</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button type="button" class="btn btn-primary" id="btn-add">+ Company</button>
+          <button type="button" class="btn" id="btn-import">Import CSV</button>
+          <button type="button" class="btn btn-bronze" id="btn-apollo">Apollo CSV</button>
+          <button type="button" class="btn" id="btn-export">Export CSV</button>
+          <button type="button" class="btn" id="btn-theme">Day Mode</button>
+          <button type="button" class="btn" id="btn-logout">Sign out</button>
         </div>
       </div>
 
       <nav class="tabs" aria-label="CRM Modules">
         <button type="button" class="tab active" data-tab="pipeline">Pipeline (<span id="count-companies">0</span>)</button>
-        <button type="button" class="tab" data-tab="inquiries">Website Enquiries (<span id="count-inquiries">0</span>)</button>
+        <button type="button" class="tab" data-tab="followups">Follow-Ups <span id="badge-followups" class="tab-badge hidden">0</span></button>
+        <button type="button" class="tab" data-tab="inquiries">Enquiries (<span id="count-inquiries">0</span>)</button>
+        <button type="button" class="tab" data-tab="playbook">Playbook &amp; Objections</button>
         <button type="button" class="tab" data-tab="aeo">AEO Checklist (<span id="count-aeo">0/0</span>)</button>
       </nav>
-
-      <div class="top-actions">
-        <button type="button" class="btn btn-primary" id="btn-add">+ Add Company</button>
-        <button type="button" class="btn" id="btn-import">Import CSV</button>
-        <button type="button" class="btn btn-bronze" id="btn-apollo">Apollo CSV</button>
-        <button type="button" class="btn" id="btn-export">Export CSV</button>
-        <button type="button" class="btn" id="btn-theme">Day Mode</button>
-        <button type="button" class="btn" id="btn-logout">Sign out</button>
-      </div>
     </header>
 
     <main class="container">
-      <!-- TAB 1: PIPELINE & MARKETING -->
+      <!-- TAB 1: PIPELINE & BESPOKE 5-STEP PCP SEQUENCES -->
       <section id="pane-pipeline">
         <div class="kpis" id="kpis"></div>
 
         <div class="toolbar">
-          <input type="search" id="search" placeholder="Search company, decision maker, email, Dubai hub, hook...">
+          <input type="search" id="search" placeholder="Search company, decision maker, live website intel, MX, email, Dubai hub...">
           <select id="filter-cluster" aria-label="Filter by vertical">
             <option value="ALL">All Verticals</option>
             <option value="IT & Cyber MSP">IT &amp; Cyber MSP</option>
@@ -79,30 +82,42 @@
             <option value="UX, RevOps & Advisory">UX, RevOps &amp; Advisory</option>
             <option value="Direct Client">Direct Client</option>
           </select>
-          <select id="filter-status" aria-label="Filter by status">
-            <option value="ALL">All Statuses</option>
-            <option value="Not Sent">Not Sent</option>
-            <option value="DM Sent">DM Sent</option>
-            <option value="Touch 1 Sent">Touch 1 Sent</option>
-            <option value="Day-4 Bump">Day-4 Bump</option>
+          <select id="filter-status" aria-label="Filter by buyer milestone">
+            <option value="ALL">All Stages</option>
+            <option value="Not Contacted">Not Contacted</option>
+            <option value="Contacted">Contacted</option>
             <option value="Replied">Replied</option>
-            <option value="Call Booked">Call Booked</option>
-            <option value="Partner Active">Partner Active</option>
-            <option value="Client Won">Client Won</option>
-            <option value="Pass">Pass</option>
+            <option value="In Conversation">In Conversation</option>
+            <option value="Demo / Scope Booked">Demo / Scope Booked</option>
+            <option value="Pilot / Active Partner">Pilot / Active Partner</option>
+            <option value="Won">Won</option>
+            <option value="Lost">Lost</option>
+            <option value="Do Not Contact">Do Not Contact</option>
           </select>
           <div class="pills">
             <button type="button" class="pill" data-quick="meydan">Meydan Neighbours</button>
             <button type="button" class="pill" data-quick="direct">Direct Email Verified</button>
+            <button type="button" class="pill" data-quick="phone">Has Phone</button>
             <button type="button" class="pill" data-quick="due">Follow-Up Due</button>
-            <button type="button" class="pill" data-quick="active">Warm / Active</button>
+            <button type="button" class="pill" data-quick="active">Active Conversations</button>
           </div>
         </div>
 
         <div id="cards" class="cards"></div>
       </section>
 
-      <!-- TAB 2: WEBSITE ENQUIRIES -->
+      <!-- TAB 2: PIPEDRIVE FOLLOW-UPS QUEUE -->
+      <section id="pane-followups" class="hidden">
+        <div class="sec-bar">
+          <div>
+            <h2>Follow-Ups Queue (Pipedrive Next-Action Engine)</h2>
+            <p class="sub">Small-TAM deals die in silence, not from explicit rejections. Every active conversation requires a Next Action + Tue–Thu follow-up date.</p>
+          </div>
+        </div>
+        <div id="followups-content"></div>
+      </section>
+
+      <!-- TAB 3: WEBSITE ENQUIRIES -->
       <section id="pane-inquiries" class="hidden">
         <div class="sec-bar">
           <div>
@@ -114,7 +129,12 @@
         <div id="inquiries-list" class="cards"></div>
       </section>
 
-      <!-- TAB 3: AEO CHECKLIST & LLM SCORECARD -->
+      <!-- TAB 4: SAMAVIK SALES PLAYBOOK & OBJECTION SHIELD -->
+      <section id="pane-playbook" class="hidden">
+        <div id="playbook-content"></div>
+      </section>
+
+      <!-- TAB 5: AEO CHECKLIST & LLM SCORECARD -->
       <section id="pane-aeo" class="hidden">
         <div class="kpis" id="aeo-kpis"></div>
         <div id="aeo-list"></div>
@@ -165,26 +185,40 @@
             <option value="Public Generic">Public Generic</option>
           </select>
         </label>
+        <label>Phone (UAE / UK)<input id="f-phone" placeholder="+971 50 ..."></label>
         <label>LinkedIn URL<input id="f-linkedin" placeholder="https://www.linkedin.com/in/..."></label>
         <label>Website<input id="f-website" placeholder="https://company.ae"></label>
         <label>Fit Score (0-100)<input id="f-score" type="number" min="0" max="100" value="85"></label>
         <label>Est. Value (AED)<input id="f-value" type="number" min="0" step="1000" value="0"></label>
-        <label>Status
+        <label>Buyer-Milestone Stage
           <select id="f-status">
-            <option value="Not Sent">Not Sent</option>
-            <option value="DM Sent">DM Sent</option>
-            <option value="Touch 1 Sent">Touch 1 Sent</option>
-            <option value="Day-4 Bump">Day-4 Bump</option>
+            <option value="Not Contacted">Not Contacted</option>
+            <option value="Contacted">Contacted</option>
             <option value="Replied">Replied</option>
-            <option value="Call Booked">Call Booked</option>
-            <option value="Partner Active">Partner Active</option>
-            <option value="Client Won">Client Won</option>
-            <option value="Pass">Pass</option>
+            <option value="In Conversation">In Conversation</option>
+            <option value="Demo / Scope Booked">Demo / Scope Booked</option>
+            <option value="Pilot / Active Partner">Pilot / Active Partner</option>
+            <option value="Won">Won</option>
+            <option value="Lost">Lost</option>
+            <option value="Do Not Contact">Do Not Contact</option>
           </select>
         </label>
+        <label>Loss / Park Reason (if Lost)
+          <select id="f-loss-reason">
+            <option value="">None</option>
+            <option value="happy_with_existing_partner">Happy with existing partner</option>
+            <option value="in_house_dev">In-house engineering team</option>
+            <option value="price">Price / budget</option>
+            <option value="timing_seasonal">Timing / revisit later</option>
+            <option value="no_need">No software need</option>
+            <option value="no_response">No response after 5-step PCP</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label>Next Action<input id="f-next-action" placeholder="e.g. Send Email 2 (No Ask) / Call Thu 10am"></label>
         <label>Next Follow-Up Date<input id="f-followup" type="date"></label>
         <label class="chk-row span-2"><input id="f-meydan" type="checkbox"> Fellow Meydan Free Zone Neighbour</label>
-        <label class="span-2">Custom Personalization Hook<textarea id="f-hook" rows="2" placeholder="Specific factual observation / compliment..."></textarea></label>
+        <label class="span-2">Verified Live Website Intel<textarea id="f-intel" rows="2" placeholder="Exact services, pricing, clients or quotes checked on their live website..."></textarea></label>
         <label class="span-2">Non-Dev / Qualification Note<input id="f-nondev" placeholder="Why zero overlap / good buyer..."></label>
         <label class="span-2">Notes<textarea id="f-notes" rows="2"></textarea></label>
         <div class="modal-foot span-2">
@@ -195,42 +229,56 @@
     </div>
   </div>
 
-  <!-- TIMELINE / LOG INTERACTION MODAL -->
+  <!-- TIMELINE / MULTI-CHANNEL TOUCH LOGGER MODAL -->
   <div id="timeline-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tl-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 id="tl-title">Activity Timeline</h2>
+        <h2 id="tl-title">Activity Timeline &amp; Touch Logger</h2>
         <button type="button" class="btn" data-close="timeline-modal">Close</button>
       </div>
       <form id="interaction-form" class="form-grid">
         <input type="hidden" id="tl-company-id">
         <label>Channel
           <select id="tl-channel">
-            <option value="email_touch1">Cold Email (Touch 1)</option>
-            <option value="email_bump">Follow-Up Bump (+PDF)</option>
-            <option value="linkedin_dm">LinkedIn DM</option>
-            <option value="reply">Inbound Reply</option>
-            <option value="call">Teams / Phone Call</option>
+            <option value="email">Email (PCP Sequence)</option>
+            <option value="phone">Phone Call</option>
+            <option value="whatsapp">WhatsApp / Voice Note</option>
+            <option value="linkedin">LinkedIn DM</option>
+            <option value="in_person">In-Person / Meydan Coffee</option>
+            <option value="demo">Discovery / Scope Call</option>
             <option value="note">Internal Note</option>
           </select>
         </label>
-        <label>Update Pipeline Status
-          <select id="tl-status">
-            <option value="">Keep current status</option>
-            <option value="DM Sent">DM Sent</option>
-            <option value="Touch 1 Sent">Touch 1 Sent</option>
-            <option value="Day-4 Bump">Day-4 Bump</option>
-            <option value="Replied">Replied</option>
-            <option value="Call Booked">Call Booked</option>
-            <option value="Partner Active">Partner Active</option>
-            <option value="Client Won">Client Won</option>
-            <option value="Pass">Pass</option>
+        <label>Outcome
+          <select id="tl-outcome">
+            <option value="sent">Sent</option>
+            <option value="connected">Connected (Live Talk)</option>
+            <option value="voicemail">Voicemail</option>
+            <option value="no_answer">No Answer</option>
+            <option value="gatekeeper">Gatekeeper</option>
+            <option value="replied">Replied</option>
+            <option value="demo_booked">Demo / Scope Booked</option>
+            <option value="sample_received">Sample / Brief Received</option>
           </select>
         </label>
-        <label>Set Next Follow-Up<input id="tl-followup" type="date"></label>
-        <label class="span-2">What happened? *<textarea id="tl-summary" rows="2" required placeholder="e.g. Sent Touch 1 email referencing Meydan 6th floor; set 4-day bump reminder."></textarea></label>
+        <label>Advance Stage (Optional)
+          <select id="tl-status">
+            <option value="">Auto-advance safely</option>
+            <option value="Contacted">Contacted</option>
+            <option value="Replied">Replied</option>
+            <option value="In Conversation">In Conversation</option>
+            <option value="Demo / Scope Booked">Demo / Scope Booked</option>
+            <option value="Pilot / Active Partner">Pilot / Active Partner</option>
+            <option value="Won">Won</option>
+            <option value="Lost">Lost</option>
+            <option value="Do Not Contact">Do Not Contact</option>
+          </select>
+        </label>
+        <label>Next Follow-Up Date<input id="tl-followup" type="date"></label>
+        <label class="span-2">Next Action<input id="tl-next-action" placeholder="e.g. Send Email 2 (No Ask) / Follow up Tue 9am"></label>
+        <label class="span-2">What happened? *<textarea id="tl-summary" rows="2" required placeholder="1-line factual log + any Mom Test pain or objection heard..."></textarea></label>
         <div class="modal-foot span-2">
-          <button type="submit" class="btn btn-primary">Log Activity</button>
+          <button type="submit" class="btn btn-primary">Log Touch Atomically</button>
         </div>
       </form>
       <div id="tl-list" class="tl-list"></div>
@@ -244,7 +292,7 @@
         <h2 id="imp-title">Bulk Import Companies (CSV)</h2>
         <button type="button" class="btn" data-close="import-modal">Close</button>
       </div>
-      <p class="sub">Upload an Apollo export or custom CSV with columns like <code>company, contact_name, contact_title, email, linkedin_url, website, dubai_hub, category, cluster, custom_hook</code>. Existing companies merge cleanly by name.</p>
+      <p class="sub">Upload an Apollo export or custom CSV with columns like <code>company, contact_name, contact_title, email, phone, linkedin_url, website, dubai_hub, category, cluster, custom_hook</code>. Existing companies merge cleanly without clobbering operator-pinned edits.</p>
       <input type="file" id="csv-file" accept=".csv,text/csv">
       <p id="import-status" class="sub"></p>
       <div class="modal-foot">

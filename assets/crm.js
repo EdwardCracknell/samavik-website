@@ -1,14 +1,28 @@
 (() => {
-  const STATUSES = [
-    'Not Sent',
-    'DM Sent',
-    'Touch 1 Sent',
-    'Day-4 Bump',
+  const STAGES = [
+    'Not Contacted',
+    'Contacted',
     'Replied',
-    'Call Booked',
-    'Partner Active',
-    'Client Won',
-    'Pass',
+    'In Conversation',
+    'Demo / Scope Booked',
+    'Pilot / Active Partner',
+    'Won',
+    'Lost',
+    'Do Not Contact',
+  ];
+
+  const ACTIVE_STAGES = ['Replied', 'In Conversation', 'Demo / Scope Booked', 'Pilot / Active Partner'];
+  const TERMINAL_STAGES = ['Won', 'Lost', 'Do Not Contact'];
+
+  const STEP_META = [
+    { key: 'e1', step: 1, short: 'E1 · Poke', nextDays: 3, nextAction: 'Send Email 2 (Context · Zero Ask)' },
+    { key: 'e2', step: 2, short: 'E2 · Context (No Ask)', nextDays: 4, nextAction: 'Send Email 3 (Honest Proof · Zero Ask)' },
+    { key: 'e3', step: 3, short: 'E3 · Proof (No Ask)', nextDays: 5, nextAction: 'Send Email 4 (Data-Light Micro-Proof)' },
+    { key: 'e4', step: 4, short: 'E4 · Data-Light Ask', nextDays: 7, nextAction: 'Send Email 5 (Golden Bridge / Ghost-Buster)' },
+    { key: 'e5', step: 5, short: 'E5 · Ghost-Buster', nextDays: 30, nextAction: 'Seasonal revisit or mark Lost (no_response)' },
+    { key: 'linkedin_dm', step: null, short: 'LinkedIn DM', nextDays: 3, nextAction: 'Follow up LinkedIn DM / Send Email 1' },
+    { key: 'call_opener', step: null, short: 'Call Script', nextDays: 2, nextAction: 'Send 2-line WhatsApp permission text' },
+    { key: 'whatsapp_perm', step: null, short: 'WhatsApp Text', nextDays: 3, nextAction: 'Send 30s voice note if permitted' },
   ];
 
   const LLM_PROMPTS = [
@@ -20,11 +34,23 @@
     ['P6', 'Production AI SMEs Dubai', 'Who builds production AI voice or WhatsApp CRM workflows for SMEs in Dubai?', '15 Dec baseline: 0'],
   ];
 
+  const OBJECTIONS = [
+    ['"We already have an offshore dev team / agency."', '"Good — best spot to be. Out of curiosity, how often do you end up chasing fixes or re-explaining requirements on complex builds? Zero switching — next time an edge-case portal or stalled build lands, let me run a free 48-hr engineering verdict so you can benchmark us side-by-side."'],
+    ['"We hire in-house / do it ourselves."', '"Makes total sense when headcount is justified. In Dubai the sting is the 2-year visa, insurance, gratuity, and AED 35k+/mo fixed payroll before demand is locked in. We let firms turn senior UK/European engineering on and off cleanly B2B via Meydan L.L.C-FZ."'],
+    ['"Just send me a PDF brochure."', '"Happy to send our 1-page company profile — honestly a PDF only shows past work, not how we think about your real edge cases. If you send me one messy spec or stalled repo link, I will return a straight 48-hr engineering assessment instead."'],
+    ['"You’re too small — what if we need more bandwidth?"', '"Fair question — that’s why we tell you upfront we’re a small senior UK/European team, not a 60-person factory. If you need 15 SAP engineers, hire an integrator. If you want a sharp B2B portal, SaaS V1, or AI workflow shipped cleanly in 2–6 weeks with direct senior support, small beats bloated."'],
+    ['"Offshore agencies quote $25–$40/hr — why pay more?"', '"Mind if I ask two quick questions? On those $25/hr builds, who owns the architecture after launch, and how many months does a \'4-week quote\' actually take? We quote fixed 2–6 week production milestones — senior craft first, accelerated with AI — so total cost is usually lower than rescuing a cheap build twice."'],
+    ['"Wrong timing — call me next quarter / in April."', '"Totally fair — worst time to talk engineering is when nothing is on fire. Let me diary a quick check-in for early April (I’m back in Meydan then anyway) — does the first week of April work?"'],
+    ['"Will you ever pitch our clients on IT / tax / design?"', '"Never. Samavik strictly builds custom software, apps, and AI workflows. You keep 100% of your core retainers — and when our own clients need M365, pen-testing, UAE tax, or branding, we send them straight back to you."'],
+    ['"We don’t have budget right now."', '"Makes sense. Zero pressure to spend anything today — let’s keep our free 48-hr codebase/spec sanity-check in your back pocket so when a client asks for a quote or hits a wall, you’ve got a straight local number to hand."'],
+  ];
+
   const state = {
     companies: [],
     inquiries: [],
     aeo: [],
     quick: new Set(),
+    openSeq: {}, // companyId -> active step key ('e1'..'whatsapp_perm')
   };
 
   const $ = (id) => document.getElementById(id);
@@ -38,7 +64,36 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(window.__crmToast);
-    window.__crmToast = setTimeout(() => el.classList.remove('show'), 2200);
+    window.__crmToast = setTimeout(() => el.classList.remove('show'), 2300);
+  }
+
+  // Auto-skip Fri/Sat/Sun -> next Tue-Thu business window (Founder Sales Kit rule!)
+  function smartNextDate(addDays) {
+    const d = new Date();
+    d.setDate(d.getDate() + addDays);
+    const dow = d.getDay(); // 0=Sun, 5=Fri, 6=Sat
+    if (dow === 5) d.setDate(d.getDate() + 4); // Fri -> Tue
+    else if (dow === 6) d.setDate(d.getDate() + 3); // Sat -> Tue
+    else if (dow === 0) d.setDate(d.getDate() + 2); // Sun -> Tue
+    else if (dow === 1) d.setDate(d.getDate() + 1); // Mon -> Tue
+    return d.toISOString().slice(0, 10);
+  }
+
+  function todayISO() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function daysSince(iso) {
+    if (!iso) return 999;
+    return Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  }
+
+  function waNumber(phone) {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (!digits) return '';
+    // UAE mobile +971 5x or UK mobile +44 7x
+    if (/^9715\d{8}$/.test(digits) || /^447\d{9}$/.test(digits)) return digits;
+    return '';
   }
 
   async function api(url, opts = {}) {
@@ -50,7 +105,7 @@
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
       showLogin();
-      throw new Error('Unauthorized');
+      throw new Error(data.error || 'Unauthorized');
     }
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
     return data;
@@ -74,58 +129,66 @@
     toast(`${label} copied!`);
   }
 
-  function overlapPhrase(c) {
-    const s = `${c.cluster || ''} ${c.category || ''}`.toLowerCase();
-    if (/cyber|pen-test|security|iso|mssp|soc/.test(s)) return 'managed IT, cloud infrastructure, or cybersecurity retainers';
-    if (/msp|m365|azure|cloud|support|\bit\b/.test(s)) return 'managed IT, Microsoft 365, Azure, or security retainers';
-    if (/tax|account|cfo|structur|audit|grc|corporate/.test(s)) return 'accounting, tax advisory, corporate structuring, or CFO retainers';
-    if (/ux|brand|design|creative/.test(s)) return 'branding, UI/UX design, or creative retainers';
-    if (/hubspot|crm|revops|ops/.test(s)) return 'CRM consulting, RevOps, or marketing operations retainers';
-    return 'core services or retainers';
-  }
-
-  function buildTemplates(c) {
+  function getSeqObj(c) {
+    if (c.bespoke_sequence && typeof c.bespoke_sequence === 'object' && c.bespoke_sequence.e1) {
+      return c.bespoke_sequence;
+    }
     const first = c.contact_first_name || (c.contact_name || '').split(/\s+/)[0] || 'there';
     const shortCo = (c.company || '').split('(')[0].trim();
-    const hook = (c.custom_hook || `Fellow Dubai founder here running Samavik L.L.C-FZ in Meydan Free Zone`).replace(/\.+$/, '');
-    const overlap = overlapPhrase(c);
-
-    const subject = c.meydan_neighbour
-      ? `Meydan neighbour — ${shortCo} x Samavik`
-      : `Fellow Dubai founder — ${shortCo} x Samavik`;
-
-    const touch1 =
-      `Hi ${first},\n\n` +
-      `${hook}.\n\n` +
-      `I run Samavik L.L.C-FZ in Meydan Free Zone — a founder-led Dubai software studio with senior UK & European engineers building custom B2B portals, SaaS platforms, mobile apps, and practical AI workflows (plus rescuing stalled builds). Zero overlap with your ${overlap}.\n\n` +
-      `Because we're already licensed on the ground in Dubai, UAE companies work with us directly B2B in AED/GBP/EUR/USD — getting senior Western engineering quality and direct support without sponsoring a 2-year developer visa or carrying payroll risk.\n\n` +
-      `Whether for an internal build of your own or when a client asks for custom software, would it be useful if I sent over our 1-page company profile — or open to a quick 15-min intro next week?\n\n` +
-      `Best,\nEd`;
-
-    const bump =
-      `Hi ${first},\n\n` +
-      `Quick bump in case this got buried — I've attached our 1-page company profile (Samavik_Company_Profile.pdf) for your file.\n\n` +
-      `If you ever need senior UK/European software engineering in Dubai — for your own roadmap or a client build — without the 2-year visa commitment, just hit reply anytime.\n\n` +
-      `Best,\nEd`;
-
-    const directClient =
-      `Hi ${first},\n\n` +
-      `${hook}.\n\n` +
-      `I'm the founder of Samavik L.L.C-FZ, a Dubai software studio in Meydan Free Zone run by senior UK & European engineers. We build custom B2B portals, SaaS platforms, mobile apps, and practical AI workflows — and step in to rescue stalled offshore builds or fragile AI prototypes.\n\n` +
-      `What tends to appeal to Dubai founders is simple: senior native-English engineering quality and direct support, accelerated with modern AI tooling so production systems ship in weeks — contracted cleanly B2B via our Meydan entity in AED/GBP/EUR/USD with zero 2-year visa or payroll risk.\n\n` +
-      `Would it be useful to send across our 1-page company profile for when a build comes up, or grab a quick 15-min call next week?\n\n` +
-      `Best,\nEd`;
-
-    const linkedinDm =
-      `Hi ${first} — ${hook}. I run Samavik L.L.C-FZ in Meydan Free Zone (Dubai software studio with senior UK/European engineers building custom B2B portals, SaaS, mobile apps & practical AI — zero overlap with your ${overlap}). Because we're already licensed locally in Dubai, firms work with us without 2-year visa risk. Open to connecting in case a build or client referral ever comes up?`;
-
-    return { subject, touch1, bump, directClient, linkedinDm };
+    const hook = c.custom_hook || `Ed here — fellow Dubai founder in Meydan (Samavik L.L.C-FZ).`;
+    return {
+      e1: {
+        label: 'Email 1 · Perception (Poke — Zero Ask/Links)',
+        subject: `not a pitch — quick question on ${shortCo.toLowerCase()}`,
+        body: `Hi ${first},\n\n${hook}\n\nNot pitching anything in this email — genuinely checking how ${shortCo} handles custom software, portals, or AI builds when they come up:\n1. Trusted Dubai studio you refer out\n2. Internal or offshore devs handle it\n3. Rarely comes up\n\nLiterally just 1, 2 or 3 tells me if it's worth trading notes.\n\nEd`,
+      },
+      e2: {
+        label: 'Email 2 · Context (Zero Ask · +3–4d)',
+        subject: 'the boring difference in dubai software',
+        body: `${first} —\n\nFollowing up on my own question, and there's deliberately no ask in this one.\n\nSamavik L.L.C-FZ is a founder-led Dubai software studio in Meydan Free Zone run by senior UK & European engineers — zero offshore handoffs, zero 2-year UAE visa sponsorship risk, 100% client IP ownership, AED/GBP/EUR/USD invoicing.\n\nNothing to do here — just putting how we work on the table.\n\nEd`,
+      },
+      e3: {
+        label: 'Email 3 · Honest Proof (Zero Ask · +7–8d)',
+        subject: 'the honest version',
+        body: `${first} —\n\nNo inflated agency badges — we're intentionally small (me + senior European engineering support). Live clickable proof: Samavik Aviation (app.samavik.com), Cutaway (teamcutaway.com), GoSayHi & TheDogSpot on the App Store.\n\nNo ask in this one either.\n\nEd`,
+      },
+      e4: {
+        label: 'Email 4 · Data-Light Proof (Only Ask · +12–14d)',
+        subject: 'one real brief, zero switching',
+        body: `${first} —\n\nNext time a client or internal project stalls on an offshore build, Figma prototype, or portal spec, send me a 10-min overview — I'll return a blunt 48-hr engineering assessment free of charge. Zero obligation.\n\nEd`,
+      },
+      e5: {
+        label: 'Email 5 · Golden Bridge / Ghost-Buster (+20–22d)',
+        subject: 'a "no" is completely fine',
+        body: `${first} —\n\nLast one from me, zero ask. If custom software isn't on ${shortCo}'s radar right now, a one-word "no" or "check back in April" is completely fine.\n\nEd`,
+      },
+      linkedin_dm: `Hi ${first} — ${hook} Quick non-pitch question: when custom software/portals or build rescues come up at ${shortCo}, do you have a local Dubai studio you trust or leave it offshore?`,
+      call_opener: `"Hi ${first}, Ed Cracknell here — fellow Dubai founder in Meydan (Samavik). Caught you at a bad moment, or have you got 45 seconds?"`,
+      whatsapp_perm: `Hey ${first}, Ed Cracknell here (Samavik, Meydan Dubai). Quick question on ${shortCo} — cool if I drop a 30-sec voice note?`,
+      mx_warning: ['Microsoft 365', 'Mimecast', 'Proofpoint'].includes(c.mx_provider || ''),
+    };
   }
 
-  function isFollowupDue(c) {
-    if (!c.next_followup_date || c.status === 'Pass') return false;
-    const today = new Date().toISOString().slice(0, 10);
-    return String(c.next_followup_date).slice(0, 10) <= today;
+  function computeFollowups() {
+    const today = todayISO();
+    const overdue = [];
+    const dueToday = [];
+    const missingNext = [];
+    const stalled = [];
+    const upcoming = [];
+
+    for (const c of state.companies) {
+      if (TERMINAL_STAGES.includes(c.status)) continue;
+      const fd = c.next_followup_date ? String(c.next_followup_date).slice(0, 10) : '';
+      if (fd && fd < today) overdue.push(c);
+      else if (fd && fd === today) dueToday.push(c);
+      else if (ACTIVE_STAGES.includes(c.status) && (!fd || !c.next_action)) missingNext.push(c);
+      else if (c.status === 'Contacted' && !fd && daysSince(c.last_contacted_at) >= 7) stalled.push(c);
+      else if (fd && fd > today) upcoming.push(c);
+    }
+
+    upcoming.sort((a, b) => String(a.next_followup_date).localeCompare(String(b.next_followup_date)));
+    return { overdue, dueToday, missingNext, stalled, upcoming };
   }
 
   function showLogin() {
@@ -159,32 +222,84 @@
   function renderAll() {
     renderKPIs();
     renderCompanies();
+    renderFollowups();
     renderInquiries();
+    renderPlaybook();
     renderAEO();
   }
 
   function renderKPIs() {
     const list = state.companies;
     const meydan = list.filter((c) => c.meydan_neighbour).length;
-    const contacted = list.filter((c) => ['DM Sent', 'Touch 1 Sent', 'Day-4 Bump', 'Replied', 'Call Booked', 'Partner Active', 'Client Won'].includes(c.status)).length;
-    const replied = list.filter((c) => ['Replied', 'Call Booked', 'Partner Active', 'Client Won'].includes(c.status)).length;
-    const active = list.filter((c) => ['Call Booked', 'Partner Active', 'Client Won'].includes(c.status)).length;
-    const due = list.filter(isFollowupDue).length;
-    const pipeAed = list.reduce((acc, c) => acc + (c.status !== 'Pass' ? Number(c.est_value_aed || 0) : 0), 0);
+    const contacted = list.filter((c) => !['Not Contacted', 'Not Sent'].includes(c.status)).length;
+    const active = list.filter((c) => ACTIVE_STAGES.includes(c.status) || c.status === 'Won').length;
+    const fq = computeFollowups();
+    const urgent = fq.overdue.length + fq.dueToday.length + fq.missingNext.length + fq.stalled.length;
+    const pipeAed = list.reduce((acc, c) => acc + (!['Lost', 'Do Not Contact'].includes(c.status) ? Number(c.est_value_aed || 0) : 0), 0);
 
     $('count-companies').textContent = list.length;
     $('count-inquiries').textContent = state.inquiries.filter((x) => x.status === 'new').length;
     const aeoDone = state.aeo.filter((x) => x.completed).length;
     $('count-aeo').textContent = `${aeoDone}/${state.aeo.length}`;
 
+    const badge = $('badge-followups');
+    badge.textContent = urgent;
+    badge.classList.toggle('hidden', urgent === 0);
+
     $('kpis').innerHTML = `
-      <div class="kpi"><div class="v">${list.length}</div><div class="k">Total Companies</div></div>
+      <div class="kpi"><div class="v">${list.length}</div><div class="k">Verified Accounts</div></div>
       <div class="kpi"><div class="v">${meydan}</div><div class="k">Meydan Neighbours</div></div>
       <div class="kpi"><div class="v">${contacted}</div><div class="k">Contacted</div></div>
-      <div class="kpi"><div class="v">${replied}</div><div class="k">Replied</div></div>
-      <div class="kpi"><div class="v">${active}</div><div class="k">Calls / Active</div></div>
-      <div class="kpi"><div class="v">${due}</div><div class="k">Follow-Ups Due</div></div>
+      <div class="kpi"><div class="v">${active}</div><div class="k">Active / Partners</div></div>
+      <div class="kpi"><div class="v">${urgent}</div><div class="k">Follow-Up Alerts</div></div>
       <div class="kpi"><div class="v">AED ${pipeAed.toLocaleString()}</div><div class="k">Est. Pipeline</div></div>
+    `;
+  }
+
+  function renderSequenceDrawer(c) {
+    const activeKey = state.openSeq[c.id];
+    if (!activeKey) return '';
+    const seq = getSeqObj(c);
+    const curStepDone = Number(c.sequence_step || 0);
+    const meta = STEP_META.find((m) => m.key === activeKey) || STEP_META[0];
+    const isEmailStep = activeKey.startsWith('e');
+    const stepObj = isEmailStep ? (seq[activeKey] || { subject: '', body: '' }) : null;
+    const subj = isEmailStep ? stepObj.subject || '' : '';
+    const body = isEmailStep ? stepObj.body || '' : String(seq[activeKey] || '');
+    const mailHref = isEmailStep && c.email
+      ? `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`
+      : '';
+
+    return `
+      <div class="seq-drawer" data-seq-box="${c.id}">
+        <div class="seq-tabs">
+          ${STEP_META.map((m) => {
+            const done = m.step && curStepDone >= m.step;
+            return `<button type="button" class="seq-tab ${m.key === activeKey ? 'active' : ''} ${done ? 'done' : ''}" data-act="seq-tab" data-id="${c.id}" data-key="${m.key}">${done ? '✓ ' : ''}${m.short}</button>`;
+          }).join('')}
+        </div>
+        <div class="seq-meta">
+          <span><strong>${esc(isEmailStep ? (stepObj.label || meta.short) : meta.short)}</strong>${isEmailStep && activeKey === 'e1' ? ' · Send Tue–Thu 07:30–09:00 Dubai · NO links, NO PDFs' : ''}</span>
+          ${seq.mx_warning && isEmailStep ? `<span class="mx-alert">⚠ ${esc(c.mx_provider)} filter — keep plain text, zero PDF on E1</span>` : ''}
+        </div>
+        ${isEmailStep ? `<input type="text" class="seq-subj" id="seq-subj-${c.id}" value="${esc(subj)}" placeholder="Email subject">` : ''}
+        <textarea class="seq-body" id="seq-body-${c.id}">${esc(body)}</textarea>
+        <div class="seq-foot">
+          <div class="act-grp">
+            <button type="button" class="btn btn-primary" data-act="copy-and-log" data-id="${c.id}" data-key="${activeKey}">Copy &amp; Log Sent (+${meta.nextDays}d Tue–Thu)</button>
+            <button type="button" class="btn btn-bronze" data-act="copy-only" data-id="${c.id}" data-key="${activeKey}">Copy Only</button>
+            ${mailHref ? `<a class="btn" href="${mailHref}">Open Mail Draft ✉</a>` : ''}
+            <button type="button" class="btn" data-act="save-seq" data-id="${c.id}" data-key="${activeKey}">Save Custom Copy</button>
+          </div>
+          <div class="act-grp">
+            <span class="sub">Quick next date:</span>
+            <button type="button" class="btn" data-act="chip-date" data-id="${c.id}" data-days="3">+3d</button>
+            <button type="button" class="btn" data-act="chip-date" data-id="${c.id}" data-days="7">+7d</button>
+            <button type="button" class="btn" data-act="chip-date" data-id="${c.id}" data-days="14">+14d</button>
+            <button type="button" class="btn" data-act="chip-date" data-id="${c.id}" data-date="2027-04-06">Apr Dubai</button>
+          </div>
+        </div>
+      </div>
     `;
   }
 
@@ -192,16 +307,21 @@
     const q = $('search').value.trim().toLowerCase();
     const cf = $('filter-cluster').value;
     const sf = $('filter-status').value;
+    const today = todayISO();
 
     const filtered = state.companies.filter((c) => {
       if (cf !== 'ALL' && c.cluster !== cf) return false;
       if (sf !== 'ALL' && c.status !== sf) return false;
       if (state.quick.has('meydan') && !c.meydan_neighbour) return false;
       if (state.quick.has('direct') && !String(c.email_status || '').includes('Direct Verified')) return false;
-      if (state.quick.has('due') && !isFollowupDue(c)) return false;
-      if (state.quick.has('active') && !['Replied', 'Call Booked', 'Partner Active', 'Client Won'].includes(c.status)) return false;
+      if (state.quick.has('phone') && !c.phone) return false;
+      if (state.quick.has('due')) {
+        const fd = c.next_followup_date ? String(c.next_followup_date).slice(0, 10) : '';
+        if (!fd || fd > today || TERMINAL_STAGES.includes(c.status)) return false;
+      }
+      if (state.quick.has('active') && !ACTIVE_STAGES.includes(c.status)) return false;
       if (q) {
-        const hay = [c.company, c.contact_name, c.category, c.dubai_hub, c.custom_hook, c.email, c.notes].join(' ').toLowerCase();
+        const hay = [c.company, c.contact_name, c.category, c.dubai_hub, c.website_intel, c.mx_provider, c.email, c.phone, c.notes].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -216,13 +336,12 @@
     box.innerHTML = filtered
       .map((c) => {
         const isDirect = String(c.email_status || '').includes('Direct Verified');
-        const due = isFollowupDue(c);
-        const tpl = buildTemplates(c);
-        const mailHref = `mailto:${encodeURIComponent(c.email || '')}?subject=${encodeURIComponent(tpl.subject)}&body=${encodeURIComponent(
-          c.deal_type === 'direct_client' ? tpl.directClient : tpl.touch1
-        )}`;
-        const followDate = c.next_followup_date ? String(c.next_followup_date).slice(0, 10) : '';
-        const cardClass = c.status === 'Partner Active' || c.status === 'Client Won' ? 'active-partner' : c.meydan_neighbour ? 'meydan' : '';
+        const fd = c.next_followup_date ? String(c.next_followup_date).slice(0, 10) : '';
+        const due = fd && fd <= today && !TERMINAL_STAGES.includes(c.status);
+        const wa = waNumber(c.phone);
+        const seqOpen = Boolean(state.openSeq[c.id]);
+        const curStep = Number(c.sequence_step || 0);
+        const cardClass = c.status === 'Pilot / Active Partner' || c.status === 'Won' ? 'active-partner' : c.meydan_neighbour ? 'meydan' : '';
 
         return `
         <article class="card ${cardClass}" data-id="${c.id}">
@@ -234,14 +353,17 @@
                 ${c.meydan_neighbour ? '<span class="badge gold">Meydan Neighbour</span>' : ''}
                 <span class="badge">${esc(c.cluster)}</span>
                 <span class="badge ${isDirect ? 'green' : 'amber'}">${isDirect ? 'Direct Email Verified' : 'Verify Email via Apollo'}</span>
+                ${c.mx_provider ? `<span class="badge blue">MX: ${esc(c.mx_provider)}</span>` : ''}
+                <span class="badge">PCP Step ${curStep}/5</span>
                 ${due ? '<span class="badge red">Follow-Up Due</span>' : ''}
-                ${c.est_value_aed > 0 ? `<span class="badge green">AED ${Number(c.est_value_aed).toLocaleString()}</span>` : ''}
               </div>
               <div class="meta">${esc(c.category)} · <strong>${esc(c.dubai_hub)}</strong>${c.est_size ? ` · Size: ${esc(c.est_size)}` : ''}</div>
             </div>
             <div class="act-grp">
               ${c.linkedin_url ? `<a class="btn" href="${esc(c.linkedin_url)}" target="_blank" rel="noopener">LinkedIn ↗</a>` : ''}
               ${c.website ? `<a class="btn" href="${esc(c.website)}" target="_blank" rel="noopener">Website ↗</a>` : ''}
+              ${c.phone ? `<a class="btn" href="tel:${esc(c.phone)}">Call ☎</a>` : ''}
+              ${wa ? `<a class="btn btn-green" href="https://wa.me/${wa}?text=${encodeURIComponent(getSeqObj(c).whatsapp_perm || '')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
               <button type="button" class="btn" data-act="timeline" data-id="${c.id}">Timeline (${c.interaction_count || 0})</button>
               <button type="button" class="btn" data-act="edit" data-id="${c.id}">Edit</button>
             </div>
@@ -249,38 +371,140 @@
 
           <div class="grid-2">
             <div class="box">
-              <strong class="k">Decision Maker &amp; Contact</strong>
+              <strong class="k">Decision Maker &amp; Direct Channels</strong>
               <div><strong>${esc(c.contact_name || '—')}</strong>${c.contact_title ? ` — ${esc(c.contact_title)}` : ''}</div>
-              <div class="sub">Email: <code>${esc(c.email || '—')}</code> (${esc(c.email_status)})</div>
+              <div class="sub">Email: <code>${esc(c.email || '—')}</code>${c.phone ? ` · Phone: <code>${esc(c.phone)}</code>` : ''}</div>
             </div>
             <div class="box">
-              <strong class="k">Qualification &amp; Fit</strong>
-              <div>${esc(c.non_dev_note || c.uk_euro_affinity || '—')}</div>
+              <strong class="k">Zero-Overlap Verification</strong>
+              <div>${esc(c.non_dev_note || '—')}</div>
             </div>
           </div>
 
-          ${c.custom_hook ? `<div class="hook"><strong>Bespoke Hook:</strong> ${esc(c.custom_hook)}</div>` : ''}
+          ${c.website_intel ? `<div class="intel-box"><strong>Checked Live Website Intel:</strong> ${esc(c.website_intel)}</div>` : ''}
 
           <div class="card-actions">
             <div class="act-grp">
-              <button type="button" class="btn btn-primary" data-act="copy-dm" data-id="${c.id}">Copy LinkedIn DM</button>
-              <button type="button" class="btn btn-bronze" data-act="copy-t1" data-id="${c.id}">Copy Touch 1 (No PDF)</button>
-              <button type="button" class="btn" data-act="copy-bump" data-id="${c.id}">Day-4 Bump (+PDF)</button>
-              <button type="button" class="btn" data-act="copy-direct" data-id="${c.id}">Direct-Client Pitch</button>
-              ${c.email ? `<a class="btn" href="${mailHref}">Mail Draft ✉</a>` : ''}
+              <button type="button" class="btn ${seqOpen ? 'btn-bronze' : 'btn-primary'}" data-act="toggle-seq" data-id="${c.id}">
+                ${seqOpen ? 'Hide Bespoke 5-Step Sequence ▲' : `Open Bespoke 5-Step Sequence (Next: E${Math.min(5, curStep + 1)}) ▼`}
+              </button>
             </div>
             <div class="act-grp">
-              <select data-act="status" data-id="${c.id}" aria-label="Pipeline Status">
-                ${STATUSES.map((s) => `<option value="${s}" ${c.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              <select data-act="status" data-id="${c.id}" aria-label="Buyer Stage">
+                ${STAGES.map((s) => `<option value="${s}" ${c.status === s ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
-              <input class="inline-date" type="date" value="${esc(followDate)}" data-act="followup" data-id="${c.id}" title="Next follow-up date">
-              <input class="inline-notes" type="text" value="${esc(c.notes)}" placeholder="Quick notes..." data-act="notes" data-id="${c.id}">
+              <input class="inline-next" type="text" value="${esc(c.next_action)}" placeholder="Next action..." data-act="next_action" data-id="${c.id}">
+              <input class="inline-date" type="date" value="${esc(fd)}" data-act="followup" data-id="${c.id}" title="Next follow-up date">
+              <input class="inline-notes" type="text" value="${esc(c.notes)}" placeholder="Notes..." data-act="notes" data-id="${c.id}">
             </div>
           </div>
-          ${c.last_summary ? `<div class="last-act">Latest activity: ${esc(c.last_summary)}</div>` : ''}
+          ${renderSequenceDrawer(c)}
+          ${c.last_summary ? `<div class="last-act">Latest logged touch: ${esc(c.last_summary)}</div>` : ''}
         </article>`;
       })
       .join('');
+  }
+
+  function renderFollowups() {
+    const fq = computeFollowups();
+    const sections = [
+      { title: 'Overdue Follow-Ups', badge: 'red', items: fq.overdue, hint: 'Action past due — handle first in today’s power block.' },
+      { title: 'Due Today', badge: 'gold', items: fq.dueToday, hint: 'Scheduled for today.' },
+      { title: 'Active Conversations Missing Next Action / Date (Fix Immediately!)', badge: 'red', items: fq.missingNext, hint: 'Pipedrive rule: active conversations without a dated Next Action silently die.' },
+      { title: 'Stalled (Contacted 7+ Days Idle — Send Email 5 Ghost-Buster)', badge: 'amber', items: fq.stalled, hint: 'Send Email 5 Golden Bridge or park cleanly.' },
+      { title: 'Upcoming & Seasonal Parks', badge: 'green', items: fq.upcoming, hint: 'Scheduled future touchpoints.' },
+    ];
+
+    $('followups-content').innerHTML = sections
+      .map(
+        (sec) => `
+      <div class="queue-group">
+        <div class="queue-head">
+          <span>${sec.title}</span>
+          <span class="badge ${sec.badge}">${sec.items.length}</span>
+        </div>
+        ${
+          !sec.items.length
+            ? `<p class="sub">Clear — zero items here.</p>`
+            : sec.items
+                .map((c) => {
+                  const fd = c.next_followup_date ? String(c.next_followup_date).slice(0, 10) : 'NO DATE';
+                  return `
+                  <div class="queue-row">
+                    <div>
+                      <strong>${esc(c.company)}</strong> · <span class="badge">${esc(c.status)}</span> · <span class="badge blue">Step ${c.sequence_step || 0}/5</span>
+                      <div class="sub">${esc(c.contact_name)} · Next: <strong>${esc(c.next_action || 'Missing next action!')}</strong> · Due: <code>${esc(fd)}</code></div>
+                    </div>
+                    <div class="act-grp">
+                      <button type="button" class="btn btn-primary" data-act="jump-seq" data-id="${c.id}">Open Sequence</button>
+                      <button type="button" class="btn" data-act="timeline" data-id="${c.id}">Log Touch</button>
+                    </div>
+                  </div>`;
+                })
+                .join('')
+        }
+      </div>`
+      )
+      .join('');
+  }
+
+  function renderPlaybook() {
+    $('playbook-content').innerHTML = `
+      <div class="play-grid">
+        <div class="play-card">
+          <h3>3-Minute Cold Call Card (Iannarino + Josh Braun)</h3>
+          <ol>
+            <li><strong>Delivery:</strong> Late-Night FM DJ voice — calm, downward inflection. Kill <em>"How are you?"</em> and <em>"Is this a good time?"</em></li>
+            <li><strong>Opener (15s):</strong> <em>"Hi [Name], Ed Cracknell calling — fellow Dubai founder in Meydan (Samavik). Caught you at a bad moment, or have you got 45 seconds?"</em></li>
+            <li><strong>Poke the Bear (20s):</strong> Reference their live website niche → ask <em>"When a client asks for custom software/portals or a stalled build rescue without hiring on a 2-year visa, do you refer that out or leave them to offshore?"</em> → <strong>Pause 2 full seconds.</strong></li>
+            <li><strong>Mom Test Discovery (60s — listen 70%):</strong> Ask about the <em>last real time</em> a client asked or got burned by an offshore build.</li>
+            <li><strong>Data-Light Micro-Close (20s):</strong> <em>"Zero switching — next time a messy codebase, Figma spec, or portal quote lands, let me return a blunt 48-hr engineering assessment free. Fair?"</em></li>
+          </ol>
+        </div>
+
+        <div class="play-card">
+          <h3>5-Email PCP Discipline &amp; Daily Power Block</h3>
+          <ul>
+            <li><strong>Email 1 (Day 0 — Perception):</strong> Lowercase subject, ZERO links, ZERO PDFs, ZERO meeting ask. Prove you read their site + 1-2-3 question.</li>
+            <li><strong>Emails 2 &amp; 3 (+3–4d, +7–8d):</strong> <strong>ZERO ASK deliberately.</strong> Breaks spam scripts and builds disproportionate peer authority.</li>
+            <li><strong>Email 4 (+12–14d):</strong> Kazanjy <em>Data-Light</em> micro-proof (48-hr read-only audit/verdict — zero switching).</li>
+            <li><strong>Email 5 (+20–22d):</strong> Father Frame permission to say <em>"no"</em> or <em>"check back in April"</em>.</li>
+            <li><strong>Timing:</strong> Tue–Thu, 07:30–09:00 Dubai time. Run in <strong>Cohorts of 10</strong> (15m roleplay → 30m outreach → 15m CRM logging + next dates).</li>
+          </ul>
+        </div>
+
+        <div class="play-card">
+          <h3>The Mom Test — 5 High-Truth Discovery Questions</h3>
+          <ol>
+            <li><em>"Walk me through the last time a client asked you about building a custom portal/app or rescuing a stalled build."</em></li>
+            <li><em>"What was the most painful or expensive part of how that played out?"</em></li>
+            <li><em>"What have you already tried to solve it?"</em> (If nothing, it isn’t burning pain.)</li>
+            <li><em>"If you refer someone and they drop the ball, what does that cost your client relationship?"</em></li>
+            <li><em>"Who else on your side gets involved before bringing in an outside build partner?"</em></li>
+          </ol>
+        </div>
+
+        <div class="play-card">
+          <h3>WhatsApp / SMS 2-Step Permission Flow</h3>
+          <ol>
+            <li><strong>Touch 1 (2-line text — click WhatsApp button on card):</strong> <em>"Hey [Name], Ed Cracknell here — fellow Dubai founder in Meydan (Samavik). Sent a quick note about [Company]'s clients needing custom portals/build rescues — cool if I drop a 30-sec voice note?"</em></li>
+            <li><strong>Touch 2 (35s voice note once permitted):</strong> Peer tone → name the Dubai 2-year-visa vs offshore-slop gap → zero overlap with their core → 48-hr free technical verdict offer.</li>
+            <li><strong>Golden Rule (Chris Croft):</strong> Never end with <em>"let me know."</em> Always anchor a dated callback in YOUR court.</li>
+          </ol>
+        </div>
+      </div>
+
+      <h2 class="sec-h">8 Samavik Dubai Objection Counters (Peel the Onion First!)</h2>
+      <p class="sub">Before answering price or timing, isolate calmly: <em>"Apart from [objection], is there any other reason this wouldn’t be right for you?"</em></p>
+      <div class="table-wrap">
+        <table class="clean">
+          <thead><tr><th>Objection</th><th>Calm Counter (Validate → Clarify → Tiny Proof)</th></tr></thead>
+          <tbody>
+            ${OBJECTIONS.map(([obj, ans]) => `<tr><td><strong>${esc(obj)}</strong></td><td>${esc(ans)}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
   }
 
   function renderInquiries() {
@@ -384,14 +608,17 @@
     $('f-title').value = company?.contact_title || '';
     $('f-email').value = company?.email || '';
     $('f-email-status').value = company?.email_status || 'Direct Verified';
+    $('f-phone').value = company?.phone || '';
     $('f-linkedin').value = company?.linkedin_url || '';
     $('f-website').value = company?.website || '';
     $('f-score').value = company?.fit_score ?? 85;
     $('f-value').value = company?.est_value_aed ?? 0;
-    $('f-status').value = company?.status || 'Not Sent';
+    $('f-status').value = company?.status || 'Not Contacted';
+    $('f-loss-reason').value = company?.loss_reason || '';
+    $('f-next-action').value = company?.next_action || '';
     $('f-followup').value = company?.next_followup_date ? String(company.next_followup_date).slice(0, 10) : '';
     $('f-meydan').checked = Boolean(company?.meydan_neighbour);
-    $('f-hook').value = company?.custom_hook || '';
+    $('f-intel').value = company?.website_intel || '';
     $('f-nondev').value = company?.non_dev_note || '';
     $('f-notes').value = company?.notes || '';
     $('btn-delete-company').classList.toggle('hidden', !company);
@@ -405,25 +632,34 @@
     $('tl-company-id').value = c.id;
     $('tl-summary').value = '';
     $('tl-status').value = '';
-    const d4 = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10);
-    $('tl-followup').value = d4;
+    $('tl-next-action').value = c.next_action || '';
+    $('tl-followup').value = smartNextDate(3);
     $('tl-list').innerHTML = `<p class="sub">Loading timeline...</p>`;
     $('timeline-modal').classList.remove('hidden');
 
     const { interactions } = await api(`/api/crm/interactions?company_id=${c.id}`);
     if (!interactions.length) {
-      $('tl-list').innerHTML = `<p class="sub">No activity logged yet.</p>`;
+      $('tl-list').innerHTML = `<p class="sub">No touches logged yet.</p>`;
       return;
     }
     $('tl-list').innerHTML = interactions
       .map(
         (it) => `
       <div class="tl-item">
-        <div class="tl-meta"><strong>${esc(it.channel)}</strong><span>${new Date(it.created_at).toLocaleString()}</span></div>
+        <div class="tl-meta">
+          <strong>${esc(it.channel)}${it.outcome ? ` · ${esc(it.outcome)}` : ''}${it.sequence_step ? ` · Step ${it.sequence_step}` : ''}</strong>
+          <span>${new Date(it.created_at).toLocaleString()}</span>
+        </div>
         <div>${esc(it.summary)}</div>
+        ${it.body_snapshot ? `<div class="tl-snap">${esc(it.subject ? `Subject: ${it.subject}\n\n` : '')}${esc(it.body_snapshot)}</div>` : ''}
       </div>`
       )
       .join('');
+  }
+
+  function switchTab(tabName) {
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+    ['pipeline', 'followups', 'inquiries', 'playbook', 'aeo'].forEach((p) => $(`pane-${p}`).classList.toggle('hidden', p !== tabName));
   }
 
   function csvCell(v) {
@@ -446,28 +682,18 @@
     for (let i = 0; i < text.length; i++) {
       const ch = text[i];
       if (inQ) {
-        if (ch === '"' && text[i + 1] === '"') {
-          cur += '"';
-          i++;
-        } else if (ch === '"') {
-          inQ = false;
-        } else {
-          cur += ch;
-        }
-      } else if (ch === '"') {
-        inQ = true;
-      } else if (ch === ',') {
-        row.push(cur);
-        cur = '';
-      } else if (ch === '\n' || ch === '\r') {
+        if (ch === '"' && text[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') inQ = false;
+        else cur += ch;
+      } else if (ch === '"') inQ = true;
+      else if (ch === ',') { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') {
         if (ch === '\r' && text[i + 1] === '\n') i++;
         row.push(cur);
         if (row.some((cell) => cell.trim() !== '')) rows.push(row);
         row = [];
         cur = '';
-      } else {
-        cur += ch;
-      }
+      } else cur += ch;
     }
     if (cur.length || row.length) {
       row.push(cur);
@@ -475,27 +701,31 @@
     }
     if (rows.length < 2) return [];
     const headers = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, '_'));
-    return rows.slice(1).map((cols) => {
-      const obj = {};
-      headers.forEach((h, i) => (obj[h] = (cols[i] || '').trim()));
-      const first = obj.first_name || obj.contact_first_name || '';
-      const last = obj.last_name || '';
-      return {
-        company: obj.company || obj.company_name || obj.organization || '',
-        contact_name: obj.contact_name || `${first} ${last}`.trim(),
-        contact_first_name: first,
-        contact_title: obj.contact_title || obj.title || '',
-        email: obj.email || obj.work_email || '',
-        email_status: obj.email_status || (obj.email ? 'Direct Verified' : 'Verify via Apollo'),
-        linkedin_url: obj.linkedin_url || obj.person_linkedin_url || '',
-        website: obj.website || obj.company_website || '',
-        dubai_hub: obj.dubai_hub || obj.city || 'Dubai, UAE',
-        category: obj.category || obj.industry || '',
-        cluster: obj.cluster || 'Direct Client',
-        custom_hook: obj.custom_hook || '',
-        fit_score: Number.parseInt(obj.fit_score, 10) || 80,
-      };
-    }).filter((x) => x.company);
+    return rows
+      .slice(1)
+      .map((cols) => {
+        const obj = {};
+        headers.forEach((h, i) => (obj[h] = (cols[i] || '').trim()));
+        const first = obj.first_name || obj.contact_first_name || '';
+        const last = obj.last_name || '';
+        return {
+          company: obj.company || obj.company_name || obj.organization || '',
+          contact_name: obj.contact_name || `${first} ${last}`.trim(),
+          contact_first_name: first,
+          contact_title: obj.contact_title || obj.title || '',
+          email: obj.email || obj.work_email || '',
+          phone: obj.phone || obj.mobile || '',
+          email_status: obj.email_status || (obj.email ? 'Direct Verified' : 'Verify via Apollo'),
+          linkedin_url: obj.linkedin_url || obj.person_linkedin_url || '',
+          website: obj.website || obj.company_website || '',
+          dubai_hub: obj.dubai_hub || obj.city || 'Dubai, UAE',
+          category: obj.category || obj.industry || '',
+          cluster: obj.cluster || 'Direct Client',
+          custom_hook: obj.custom_hook || '',
+          fit_score: Number.parseInt(obj.fit_score, 10) || 80,
+        };
+      })
+      .filter((x) => x.company);
   }
 
   // Event listeners
@@ -534,24 +764,14 @@
   });
 
   document.querySelectorAll('.tab').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      const tab = btn.dataset.tab;
-      ['pipeline', 'inquiries', 'aeo'].forEach((p) => $(`pane-${p}`).classList.toggle('hidden', p !== tab));
-    });
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
   document.querySelectorAll('.pill').forEach((pill) => {
     pill.addEventListener('click', () => {
       const k = pill.dataset.quick;
-      if (state.quick.has(k)) {
-        state.quick.delete(k);
-        pill.classList.remove('active');
-      } else {
-        state.quick.add(k);
-        pill.classList.add('active');
-      }
+      if (state.quick.has(k)) { state.quick.delete(k); pill.classList.remove('active'); }
+      else { state.quick.add(k); pill.classList.add('active'); }
       renderCompanies();
     });
   });
@@ -566,11 +786,9 @@
   $('btn-refresh-inq').addEventListener('click', () => loadAll().then(() => toast('Refreshed from Postgres')));
 
   $('btn-export').addEventListener('click', () => {
-    const hdr = ['id', 'fit_score', 'cluster', 'deal_type', 'meydan_neighbour', 'company', 'contact_name', 'contact_title', 'email', 'email_status', 'linkedin_url', 'website', 'status', 'next_followup_date', 'est_value_aed', 'notes'];
+    const hdr = ['id', 'fit_score', 'cluster', 'meydan_neighbour', 'company', 'contact_name', 'contact_title', 'email', 'email_status', 'mx_provider', 'phone', 'linkedin_url', 'website', 'status', 'sequence_step', 'next_action', 'next_followup_date', 'est_value_aed', 'loss_reason', 'notes'];
     const lines = [hdr.join(',')];
-    state.companies.forEach((c) => {
-      lines.push(hdr.map((k) => csvCell(c[k])).join(','));
-    });
+    state.companies.forEach((c) => lines.push(hdr.map((k) => csvCell(c[k])).join(',')));
     downloadCSV('samavik_crm_export.csv', lines);
     toast('Exported live CRM CSV');
   });
@@ -601,32 +819,109 @@
     const id = Number.parseInt(btn.dataset.id, 10);
     const key = btn.dataset.key;
 
-    if (act === 'edit') {
-      openCompanyModal(state.companies.find((x) => x.id === id));
-    } else if (act === 'timeline') {
-      openTimeline(id);
-    } else if (act === 'copy-dm' || act === 'copy-t1' || act === 'copy-bump' || act === 'copy-direct') {
-      const c = state.companies.find((x) => x.id === id);
-      if (!c) return;
-      const tpl = buildTemplates(c);
-      if (act === 'copy-dm') copyText(tpl.linkedinDm, `LinkedIn DM for ${c.contact_first_name || c.company}`);
-      if (act === 'copy-t1') copyText(`Subject: ${tpl.subject}\n\n${tpl.touch1}`, `Touch 1 email for ${c.contact_first_name || c.company}`);
-      if (act === 'copy-bump') copyText(tpl.bump, `Day-4 bump for ${c.contact_first_name || c.company}`);
-      if (act === 'copy-direct') copyText(`Subject: ${tpl.subject}\n\n${tpl.directClient}`, `Direct-client pitch for ${c.contact_first_name || c.company}`);
-    } else if (act === 'promote-inq') {
-      await api('/api/crm/inquiries', { method: 'PATCH', body: JSON.stringify({ id, action: 'promote' }) });
-      toast('Promoted enquiry to CRM Pipeline!');
-      await loadAll();
-    } else if (act === 'archive-inq') {
-      await api('/api/crm/inquiries', { method: 'PATCH', body: JSON.stringify({ id, status: 'archived' }) });
-      toast('Archived enquiry');
-      await loadAll();
-    } else if (act === 'copy-aeo') {
-      const item = state.aeo.find((x) => x.task_key === key);
-      if (item) copyText(item.copy_text, item.copy_label || item.platform);
-    } else if (act === 'copy-prompt') {
-      const row = LLM_PROMPTS.find((x) => x[0] === key);
-      if (row) copyText(row[2], `Prompt ${key}`);
+    try {
+      if (act === 'edit') {
+        openCompanyModal(state.companies.find((x) => x.id === id));
+      } else if (act === 'timeline') {
+        await openTimeline(id);
+      } else if (act === 'toggle-seq') {
+        if (state.openSeq[id]) {
+          delete state.openSeq[id];
+        } else {
+          const c = state.companies.find((x) => x.id === id);
+          const nextNum = Math.min(5, Math.max(1, Number(c?.sequence_step || 0) + 1));
+          state.openSeq[id] = `e${nextNum}`;
+        }
+        renderCompanies();
+      } else if (act === 'seq-tab') {
+        state.openSeq[id] = key;
+        renderCompanies();
+      } else if (act === 'jump-seq') {
+        const c = state.companies.find((x) => x.id === id);
+        const nextNum = Math.min(5, Math.max(1, Number(c?.sequence_step || 0) + 1));
+        state.openSeq[id] = `e${nextNum}`;
+        switchTab('pipeline');
+        renderCompanies();
+        const card = document.querySelector(`article.card[data-id="${id}"]`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (act === 'copy-only' || act === 'copy-and-log') {
+        const c = state.companies.find((x) => x.id === id);
+        if (!c) return;
+        const meta = STEP_META.find((m) => m.key === key) || STEP_META[0];
+        const isEmail = key.startsWith('e');
+        const subj = isEmail ? ($(`seq-subj-${id}`)?.value || '') : '';
+        const body = $(`seq-body-${id}`)?.value || '';
+        const fullTxt = isEmail ? `Subject: ${subj}\n\n${body}` : body;
+        copyText(fullTxt, `${meta.short} for ${c.contact_first_name || c.company}`);
+
+        if (act === 'copy-and-log') {
+          const nextDate = smartNextDate(meta.nextDays);
+          const channel = isEmail ? 'email' : key === 'linkedin_dm' ? 'linkedin' : key === 'call_opener' ? 'phone' : 'whatsapp';
+          const res = await api('/api/crm/interactions', {
+            method: 'POST',
+            body: JSON.stringify({
+              company_id: id,
+              channel,
+              outcome: 'sent',
+              sequence_step: meta.step,
+              subject: subj,
+              body_snapshot: body,
+              summary: `Sent ${meta.short} to ${c.contact_name || c.company}`,
+              next_action: meta.nextAction,
+              next_followup_date: nextDate,
+            }),
+          });
+          const idx = state.companies.findIndex((x) => x.id === id);
+          if (idx >= 0 && res.company) {
+            state.companies[idx] = {
+              ...state.companies[idx],
+              ...res.company,
+              interaction_count: Number(state.companies[idx].interaction_count || 0) + 1,
+              last_summary: `Sent ${meta.short} to ${c.contact_name || c.company}`,
+            };
+          }
+          renderAll();
+          toast(`Copied + logged ${meta.short}! Next follow-up: ${nextDate}`);
+        }
+      } else if (act === 'save-seq') {
+        const c = state.companies.find((x) => x.id === id);
+        if (!c) return;
+        const seq = JSON.parse(JSON.stringify(getSeqObj(c)));
+        const body = $(`seq-body-${id}`)?.value || '';
+        if (key.startsWith('e')) {
+          const subj = $(`seq-subj-${id}`)?.value || '';
+          seq[key] = { ...(seq[key] || {}), subject: subj, body };
+        } else {
+          seq[key] = body;
+        }
+        const res = await api('/api/crm/companies', { method: 'PATCH', body: JSON.stringify({ id, bespoke_sequence: seq }) });
+        const idx = state.companies.findIndex((x) => x.id === id);
+        if (idx >= 0) state.companies[idx] = { ...state.companies[idx], ...res.company };
+        toast('Custom bespoke copy saved & pinned in Postgres!');
+      } else if (act === 'chip-date') {
+        const nextDate = btn.dataset.date || smartNextDate(Number.parseInt(btn.dataset.days, 10) || 3);
+        const res = await api('/api/crm/companies', { method: 'PATCH', body: JSON.stringify({ id, next_followup_date: nextDate }) });
+        const idx = state.companies.findIndex((x) => x.id === id);
+        if (idx >= 0) state.companies[idx] = { ...state.companies[idx], ...res.company };
+        renderAll();
+        toast(`Follow-up set to ${nextDate}`);
+      } else if (act === 'promote-inq') {
+        await api('/api/crm/inquiries', { method: 'PATCH', body: JSON.stringify({ id, action: 'promote' }) });
+        toast('Promoted enquiry to CRM Pipeline!');
+        await loadAll();
+      } else if (act === 'archive-inq') {
+        await api('/api/crm/inquiries', { method: 'PATCH', body: JSON.stringify({ id, status: 'archived' }) });
+        toast('Archived enquiry');
+        await loadAll();
+      } else if (act === 'copy-aeo') {
+        const item = state.aeo.find((x) => x.task_key === key);
+        if (item) copyText(item.copy_text, item.copy_label || item.platform);
+      } else if (act === 'copy-prompt') {
+        const row = LLM_PROMPTS.find((x) => x[0] === key);
+        if (row) copyText(row[2], `Prompt ${key}`);
+      }
+    } catch (err) {
+      toast(`Error: ${err.message}`);
     }
   });
 
@@ -637,23 +932,14 @@
     const id = Number.parseInt(el.dataset.id, 10);
 
     try {
-      if (act === 'status') {
-        const res = await api('/api/crm/companies', { method: 'PATCH', body: JSON.stringify({ id, status: el.value }) });
+      if (act === 'status' || act === 'followup' || act === 'notes' || act === 'next_action') {
+        const fieldMap = { status: 'status', followup: 'next_followup_date', notes: 'notes', next_action: 'next_action' };
+        const res = await api('/api/crm/companies', { method: 'PATCH', body: JSON.stringify({ id, [fieldMap[act]]: el.value }) });
         const idx = state.companies.findIndex((x) => x.id === id);
         if (idx >= 0) state.companies[idx] = { ...state.companies[idx], ...res.company };
         renderKPIs();
-        toast(`Saved status: ${el.value}`);
-      } else if (act === 'followup') {
-        const res = await api('/api/crm/companies', { method: 'PATCH', body: JSON.stringify({ id, next_followup_date: el.value }) });
-        const idx = state.companies.findIndex((x) => x.id === id);
-        if (idx >= 0) state.companies[idx] = { ...state.companies[idx], ...res.company };
-        renderKPIs();
-        toast('Follow-up date saved');
-      } else if (act === 'notes') {
-        const res = await api('/api/crm/companies', { method: 'PATCH', body: JSON.stringify({ id, notes: el.value }) });
-        const idx = state.companies.findIndex((x) => x.id === id);
-        if (idx >= 0) state.companies[idx] = { ...state.companies[idx], ...res.company };
-        toast('Notes saved');
+        renderFollowups();
+        toast('Saved to Postgres');
       } else if (act === 'toggle-aeo') {
         const task_key = el.dataset.key;
         await api('/api/crm/aeo', { method: 'PATCH', body: JSON.stringify({ task_key, completed: el.checked }) });
@@ -683,14 +969,17 @@
       contact_title: $('f-title').value.trim(),
       email: $('f-email').value.trim(),
       email_status: $('f-email-status').value,
+      phone: $('f-phone').value.trim(),
       linkedin_url: $('f-linkedin').value.trim(),
       website: $('f-website').value.trim(),
       fit_score: Number.parseInt($('f-score').value, 10) || 80,
       est_value_aed: Number.parseInt($('f-value').value, 10) || 0,
       status: $('f-status').value,
+      loss_reason: $('f-loss-reason').value,
+      next_action: $('f-next-action').value.trim(),
       next_followup_date: $('f-followup').value || null,
       meydan_neighbour: $('f-meydan').checked,
-      custom_hook: $('f-hook').value.trim(),
+      website_intel: $('f-intel').value.trim(),
       non_dev_note: $('f-nondev').value.trim(),
       notes: $('f-notes').value.trim(),
     };
@@ -717,12 +1006,14 @@
       body: JSON.stringify({
         company_id,
         channel: $('tl-channel').value,
+        outcome: $('tl-outcome').value,
         summary: $('tl-summary').value.trim(),
         new_status: $('tl-status').value || undefined,
+        next_action: $('tl-next-action').value.trim() || undefined,
         next_followup_date: $('tl-followup').value || undefined,
       }),
     });
-    toast('Activity logged in Postgres');
+    toast('Touch logged atomically in Postgres');
     await loadAll();
     await openTimeline(company_id);
   });

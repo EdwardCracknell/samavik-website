@@ -39,7 +39,7 @@ export async function ensureSchema() {
       deal_type TEXT DEFAULT 'partner',
       est_value_aed INTEGER DEFAULT 0,
       custom_hook TEXT DEFAULT '',
-      status TEXT DEFAULT 'Not Sent',
+      status TEXT DEFAULT 'Not Contacted',
       next_followup_date DATE,
       last_contacted_at TIMESTAMPTZ,
       notes TEXT DEFAULT '',
@@ -47,6 +47,17 @@ export async function ensureSchema() {
       updated_at TIMESTAMPTZ DEFAULT NOW()
     )
   `;
+
+  // Additive Small-TAM Sales Kit v2 columns (idempotent)
+  await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS phone TEXT DEFAULT ''`;
+  await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS website_status TEXT DEFAULT 'live'`;
+  await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS mx_provider TEXT DEFAULT ''`;
+  await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS website_intel TEXT DEFAULT ''`;
+  await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS next_action TEXT DEFAULT ''`;
+  await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS sequence_step INTEGER DEFAULT 0`;
+  await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS loss_reason TEXT DEFAULT ''`;
+  await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS bespoke_sequence JSONB DEFAULT '{}'::jsonb`;
+  await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS operator_corrected_fields JSONB DEFAULT '[]'::jsonb`;
 
   await sql`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_crm_companies_company_lower
@@ -62,6 +73,11 @@ export async function ensureSchema() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
   `;
+
+  await sql`ALTER TABLE crm_interactions ADD COLUMN IF NOT EXISTS outcome TEXT DEFAULT 'sent'`;
+  await sql`ALTER TABLE crm_interactions ADD COLUMN IF NOT EXISTS sequence_step INTEGER`;
+  await sql`ALTER TABLE crm_interactions ADD COLUMN IF NOT EXISTS subject TEXT DEFAULT ''`;
+  await sql`ALTER TABLE crm_interactions ADD COLUMN IF NOT EXISTS body_snapshot TEXT DEFAULT ''`;
 
   await sql`
     CREATE INDEX IF NOT EXISTS idx_crm_interactions_company_id

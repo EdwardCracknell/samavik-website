@@ -1,7 +1,7 @@
 import { ensureSchema, getSql } from '../_lib/db.js';
 import { requireAuth } from '../_lib/auth.js';
 
-function cleanStr(v, max = 2000) {
+function cleanStr(v, max = 4000) {
   return String(v ?? '').trim().slice(0, max);
 }
 
@@ -15,6 +15,26 @@ function parseDateOrNull(v) {
   if (!s) return null;
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
 }
+
+export const STAGE_RANK = {
+  'Not Contacted': 0,
+  'Not Sent': 0,
+  'Contacted': 1,
+  'DM Sent': 1,
+  'Touch 1 Sent': 1,
+  'Day-4 Bump': 1,
+  'Replied': 2,
+  'In Conversation': 3,
+  'Demo / Scope Booked': 4,
+  'Call Booked': 4,
+  'Pilot / Active Partner': 5,
+  'Partner Active': 5,
+  'Won': 6,
+  'Client Won': 6,
+  'Lost': 90,
+  'Pass': 90,
+  'Do Not Contact': 99,
+};
 
 export default async function handler(req, res) {
   if (!requireAuth(req, res)) return;
@@ -36,8 +56,9 @@ export default async function handler(req, res) {
           WHERE ci.company_id = c.id
         ) i ON TRUE
         ORDER BY
-          CASE WHEN c.status = 'Partner Active' OR c.status = 'Client Won' THEN 0
-               WHEN c.status IN ('Call Booked', 'Replied') THEN 1
+          CASE WHEN c.status IN ('Pilot / Active Partner', 'Partner Active', 'Won', 'Client Won') THEN 0
+               WHEN c.status IN ('Demo / Scope Booked', 'Call Booked', 'In Conversation', 'Replied') THEN 1
+               WHEN c.status IN ('Lost', 'Pass', 'Do Not Contact') THEN 3
                ELSE 2 END,
           c.fit_score DESC,
           c.meydan_neighbour DESC,
@@ -59,13 +80,16 @@ export default async function handler(req, res) {
         const fitScore = Math.max(0, Math.min(100, Number.parseInt(item.fit_score, 10) || 80));
         const estVal = Math.max(0, Number.parseInt(item.est_value_aed, 10) || 0);
         const nextFollowup = parseDateOrNull(item.next_followup_date);
+        const bespoke = item.bespoke_sequence && typeof item.bespoke_sequence === 'object' ? item.bespoke_sequence : {};
 
         const rows = await sql`
           INSERT INTO crm_companies (
             company, category, cluster, dubai_hub, est_size, meydan_neighbour,
             uk_euro_affinity, contact_name, contact_first_name, contact_title,
-            email, email_status, linkedin_url, website, non_dev_note,
-            fit_score, deal_type, est_value_aed, custom_hook, status, next_followup_date, notes
+            email, email_status, phone, linkedin_url, website, website_status, mx_provider,
+            website_intel, non_dev_note, fit_score, deal_type, est_value_aed,
+            custom_hook, status, next_action, next_followup_date, loss_reason,
+            bespoke_sequence, notes
           )
           VALUES (
             ${company},
@@ -80,15 +104,22 @@ export default async function handler(req, res) {
             ${cleanStr(item.contact_title, 160)},
             ${cleanStr(item.email, 200)},
             ${cleanStr(item.email_status, 140) || 'Verify via Apollo'},
+            ${cleanStr(item.phone, 60)},
             ${cleanStr(item.linkedin_url, 300)},
             ${cleanStr(item.website, 300)},
+            ${cleanStr(item.website_status, 40) || 'live'},
+            ${cleanStr(item.mx_provider, 60)},
+            ${cleanStr(item.website_intel, 1500)},
             ${cleanStr(item.non_dev_note, 500)},
             ${fitScore},
             ${cleanStr(item.deal_type, 40) || 'partner'},
             ${estVal},
             ${cleanStr(item.custom_hook, 1000)},
-            ${cleanStr(item.status, 40) || 'Not Sent'},
+            ${cleanStr(item.status, 40) || 'Not Contacted'},
+            ${cleanStr(item.next_action, 200)},
             ${nextFollowup},
+            ${cleanStr(item.loss_reason, 60)},
+            ${JSON.stringify(bespoke)}::jsonb,
             ${cleanStr(item.notes, 3000)}
           )
           ON CONFLICT (LOWER(company)) DO UPDATE SET
@@ -96,6 +127,7 @@ export default async function handler(req, res) {
             contact_name = COALESCE(NULLIF(EXCLUDED.contact_name, ''), crm_companies.contact_name),
             contact_first_name = COALESCE(NULLIF(EXCLUDED.contact_first_name, ''), crm_companies.contact_first_name),
             email = COALESCE(NULLIF(EXCLUDED.email, ''), crm_companies.email),
+            phone = COALESCE(NULLIF(EXCLUDED.phone, ''), crm_companies.phone),
             linkedin_url = COALESCE(NULLIF(EXCLUDED.linkedin_url, ''), crm_companies.linkedin_url),
             website = COALESCE(NULLIF(EXCLUDED.website, ''), crm_companies.website),
             updated_at = NOW()
@@ -116,11 +148,17 @@ export default async function handler(req, res) {
       if (!existing[0]) return res.status(404).json({ error: 'Company not found' });
       const cur = existing[0];
 
+      // Operator-Wins field pinning
+      const pinned = new Set(Array.isArray(cur.operator_corrected_fields) ? cur.operator_corrected_fields : []);
+      for (const field of ['email', 'phone', 'contact_name', 'website_intel', 'custom_hook', 'bespoke_sequence']) {
+        if (body[field] !== undefined) pinned.add(field);
+      }
+
       const status = body.status !== undefined ? cleanStr(body.status, 40) : cur.status;
       const shouldTouchContacted =
         body.status !== undefined &&
         body.status !== cur.status &&
-        ['DM Sent', 'Touch 1 Sent', 'Day-4 Bump', 'Replied', 'Call Booked', 'Partner Active', 'Client Won'].includes(status);
+        ['Contacted', 'Replied', 'In Conversation', 'Demo / Scope Booked', 'Pilot / Active Partner', 'Won'].includes(status);
 
       const contactName = body.contact_name !== undefined ? cleanStr(body.contact_name, 160) : cur.contact_name;
       const contactFirst =
@@ -132,6 +170,16 @@ export default async function handler(req, res) {
 
       const nextFollowup =
         body.next_followup_date !== undefined ? parseDateOrNull(body.next_followup_date) : cur.next_followup_date;
+
+      const bespokeSeq =
+        body.bespoke_sequence !== undefined && typeof body.bespoke_sequence === 'object'
+          ? body.bespoke_sequence
+          : cur.bespoke_sequence || {};
+
+      const seqStep =
+        body.sequence_step !== undefined
+          ? Math.max(0, Math.min(5, Number.parseInt(body.sequence_step, 10) || 0))
+          : cur.sequence_step || 0;
 
       const updated = await sql`
         UPDATE crm_companies SET
@@ -146,15 +194,22 @@ export default async function handler(req, res) {
           contact_title = ${body.contact_title !== undefined ? cleanStr(body.contact_title, 160) : cur.contact_title},
           email = ${body.email !== undefined ? cleanStr(body.email, 200) : cur.email},
           email_status = ${body.email_status !== undefined ? cleanStr(body.email_status, 140) : cur.email_status},
+          phone = ${body.phone !== undefined ? cleanStr(body.phone, 60) : cur.phone || ''},
           linkedin_url = ${body.linkedin_url !== undefined ? cleanStr(body.linkedin_url, 300) : cur.linkedin_url},
           website = ${body.website !== undefined ? cleanStr(body.website, 300) : cur.website},
+          website_intel = ${body.website_intel !== undefined ? cleanStr(body.website_intel, 1500) : cur.website_intel || ''},
           non_dev_note = ${body.non_dev_note !== undefined ? cleanStr(body.non_dev_note, 500) : cur.non_dev_note},
           fit_score = ${body.fit_score !== undefined ? Math.max(0, Math.min(100, Number.parseInt(body.fit_score, 10) || 0)) : cur.fit_score},
           deal_type = ${body.deal_type !== undefined ? cleanStr(body.deal_type, 40) : cur.deal_type},
           est_value_aed = ${body.est_value_aed !== undefined ? Math.max(0, Number.parseInt(body.est_value_aed, 10) || 0) : cur.est_value_aed},
           custom_hook = ${body.custom_hook !== undefined ? cleanStr(body.custom_hook, 1000) : cur.custom_hook},
           status = ${status},
+          next_action = ${body.next_action !== undefined ? cleanStr(body.next_action, 200) : cur.next_action || ''},
           next_followup_date = ${nextFollowup},
+          sequence_step = ${seqStep},
+          loss_reason = ${body.loss_reason !== undefined ? cleanStr(body.loss_reason, 60) : cur.loss_reason || ''},
+          bespoke_sequence = ${JSON.stringify(bespokeSeq)}::jsonb,
+          operator_corrected_fields = ${JSON.stringify([...pinned])}::jsonb,
           last_contacted_at = ${shouldTouchContacted ? new Date().toISOString() : cur.last_contacted_at},
           notes = ${body.notes !== undefined ? cleanStr(body.notes, 3000) : cur.notes},
           updated_at = NOW()
