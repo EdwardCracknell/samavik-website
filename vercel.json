@@ -12,6 +12,15 @@
       ]
     },
     {
+      "source": "/assets/crm.(js|css)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, private"
+        }
+      ]
+    },
+    {
       "source": "/crm(.*)",
       "headers": [
         {
@@ -57,6 +66,12 @@
           "value": "nosniff"
         }
       ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/crm/drip-cron",
+      "schedule": "0 5 * * 1-4"
     }
   ]
 }

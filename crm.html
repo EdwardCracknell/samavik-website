@@ -13,7 +13,7 @@
   </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
-  <link rel="stylesheet" href="/assets/crm.css">
+  <link rel="stylesheet" href="/assets/crm.css?v=20261217b">
 </head>
 <body>
   <!-- LOGIN GATE -->
@@ -74,7 +74,9 @@
       <!-- TAB 0: 1-CLICK APPROVAL SPEED-QUEUE (SAFE SEMI-AUTOMATION) -->
       <section id="pane-queue">
         <div id="queue-pacing"></div>
-        <div id="queue-stage"></div>
+        <div id="queue-stage">
+          <div class="queue-card"><p class="sub">Loading your CRM accounts from Neon Postgres...</p></div>
+        </div>
         <div id="queue-upcoming"></div>
       </section>
 
@@ -381,6 +383,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/assets/crm.js" defer></script>
+  <script src="/assets/crm.js?v=20261217b" defer></script>
 </body>
 </html>

@@ -51,6 +51,7 @@
     inquiries: [],
     aeo: [],
     dailyStats: { linkedin_today: 0, email_today: 0 },
+    gmailStatus: { configured: false, sender: 'edward@samavik.com', daily_sent: 0, daily_cap: 8, counts: { approved_e1: 0, active_followups: 0, replied_stopped: 0, bounced: 0 } },
     queueMode: 'linkedin', // 'linkedin' | 'partners' | 'post_accept'
     queueSkipped: new Set(),
     queuePinnedId: null,
@@ -246,16 +247,29 @@
   }
 
   async function loadAll() {
-    const [cRes, iRes, aRes] = await Promise.all([
-      api('/api/crm/companies'),
-      api('/api/crm/inquiries'),
-      api('/api/crm/aeo'),
-    ]);
-    state.companies = cRes.companies || [];
-    state.dailyStats = cRes.daily_stats || { linkedin_today: 0, email_today: 0 };
-    state.inquiries = iRes.inquiries || [];
-    state.aeo = aRes.tasks || [];
-    renderAll();
+    if ($('queue-stage') && !state.companies.length) {
+      $('queue-stage').innerHTML = `<div class="queue-card"><p class="sub">Loading your CRM accounts from Neon Postgres...</p></div>`;
+    }
+    try {
+      const [cRes, iRes, aRes, gRes] = await Promise.all([
+        api('/api/crm/companies'),
+        api('/api/crm/inquiries'),
+        api('/api/crm/aeo'),
+        api('/api/crm/send-email').catch(() => null),
+      ]);
+      state.companies = cRes.companies || [];
+      state.dailyStats = cRes.daily_stats || { linkedin_today: 0, email_today: 0 };
+      state.inquiries = iRes.inquiries || [];
+      state.aeo = aRes.tasks || [];
+      if (gRes) state.gmailStatus = gRes;
+      renderAll();
+    } catch (err) {
+      if (err.message === 'Unauthorized') return;
+      if ($('queue-stage')) {
+        $('queue-stage').innerHTML = `<div class="queue-card"><h3>Connection hiccup loading CRM</h3><p class="sub">${esc(err.message)}</p><button type="button" class="btn btn-primary" data-act="q-retry-load">Retry Load</button></div>`;
+      }
+      toast(`Load error: ${err.message}`);
+    }
   }
 
   function renderAll() {
@@ -339,6 +353,7 @@
         if (isDirectBuyer(c)) return false;
         if (!['Not Contacted', 'Not Sent'].includes(c.status)) return false;
         if (state.queueSkipped.has(c.id)) return false;
+        if (c.drip_status === 'approved') return false;
         if (!c.email) return false;
         const es = String(c.email_status || '');
         const isSafeEmail = es.includes('Direct Verified') || es.includes('Public');
@@ -416,8 +431,29 @@
       ? postAcceptReady
       : linkedinReady;
 
+    const g = state.gmailStatus || {};
+    const gOn = Boolean(g.configured);
+    const approvedCnt = state.companies.filter((x) => x.drip_status === 'approved' && ['Not Contacted', 'Not Sent'].includes(x.status)).length;
+    const activeDripCnt = state.companies.filter((x) => x.drip_status === 'active' && x.status === 'Contacted').length;
+    const repliedStoppedCnt = state.companies.filter((x) => x.drip_status === 'replied_stopped').length;
+    const gmailBanner = state.queueMode === 'partners'
+      ? `
+        <div class="slots-strip">
+          <span class="badge ${gOn ? 'green' : 'amber'}">${gOn ? `✓ Gmail API Live (${esc(g.sender || 'edward@samavik.com')})` : 'Gmail API: 1-Time OAuth Setup Pending'}</span>
+          <span class="slot-chip">Approved for Auto-Drip: ${approvedCnt}</span>
+          <span class="slot-chip">Active E2–E5 Threads: ${activeDripCnt}</span>
+          ${repliedStoppedCnt ? `<span class="badge green">Auto-Stopped on Reply: ${repliedStoppedCnt}</span>` : ''}
+          <div class="act-grp">
+            ${gOn ? `<button type="button" class="btn btn-bronze" data-act="q-gmail-test">Send Test to Myself</button>` : ''}
+            ${gOn ? `<button type="button" class="btn" data-act="q-gmail-sync">Check Replies Now</button>` : ''}
+            ${gOn && (approvedCnt > 0 || activeDripCnt > 0) ? `<button type="button" class="btn btn-green" data-act="q-gmail-run-batch">Run Drip Batch Now (Up to 6)</button>` : ''}
+          </div>
+        </div>
+      `
+      : '';
+
     if (!activeList.length) {
-      stageEl.innerHTML = `<div class="queue-card"><h3>Queue Clear!</h3><p class="sub">No remaining accounts in this queue right now. Switch queue modes above or check your Follow-Ups tab.</p></div>`;
+      stageEl.innerHTML = `${gmailBanner}<div class="queue-card"><h3>Queue Clear!</h3><p class="sub">No remaining accounts in this queue right now. Switch queue modes above or check your Follow-Ups tab.</p></div>`;
       upEl.innerHTML = '';
       return;
     }
@@ -500,6 +536,7 @@
       `;
     } else {
       stageEl.innerHTML = `
+        ${gmailBanner}
         <article class="queue-card" data-q-id="${cur.id}">
           <div class="card-top">
             <div>
@@ -525,16 +562,18 @@
 
           <div class="queue-note-wrap">
             <div class="queue-note-head">
-              <strong>Verified Partner Email 1 (Plain Text · Zero Links · Zero PDF · Gmail Signature Auto-Appended)</strong>
+              <strong>Verified Partner Email 1 (Plain Text + Samavik Signature · Auto-Threads E2–E5 · Stops Automatically on Reply)</strong>
               <span class="badge green">To: ${esc(cur.email)}</span>
             </div>
             <input type="text" id="q-email-subj" class="seq-subj" value="${esc(e1.subject || '')}" placeholder="Subject">
             <textarea id="q-email-body" class="queue-email-box">${esc(e1.body || '')}</textarea>
             <div class="queue-actions">
               <div class="act-grp">
-                <button type="button" class="btn btn-primary btn-lg" data-act="q-open-gmail" data-id="${cur.id}">1. Open Pre-Filled Gmail Compose ↗</button>
-                <button type="button" class="btn btn-green btn-lg" data-act="q-sent-email" data-id="${cur.id}">2. ✓ Sent — Next Partner →</button>
-                <button type="button" class="btn btn-bronze" data-act="q-copy-email" data-id="${cur.id}">Copy Subject + Body</button>
+                ${gOn ? `<button type="button" class="btn btn-primary btn-lg" data-act="q-gmail-send-now" data-id="${cur.id}">🚀 Send Now via Gmail (Auto-Log &amp; Next)</button>` : ''}
+                <button type="button" class="btn ${gOn ? 'btn-green' : 'btn-primary'} btn-lg" data-act="q-approve-drip" data-id="${cur.id}">✓ Approve for Auto-Drip (Mon–Thu 9am) →</button>
+                <button type="button" class="btn btn-bronze" data-act="q-open-gmail" data-id="${cur.id}">Alt: Open Gmail Compose ↗</button>
+                <button type="button" class="btn" data-act="q-sent-email" data-id="${cur.id}">Log Manual Send</button>
+                <button type="button" class="btn" data-act="q-copy-email" data-id="${cur.id}">Copy</button>
               </div>
             </div>
           </div>
@@ -1362,7 +1401,77 @@
     const key = btn.dataset.key;
 
     try {
-      if (act === 'q-mode') {
+      if (act === 'q-retry-load') {
+        await loadAll();
+      } else if (act === 'q-gmail-test') {
+        btn.disabled = true;
+        try {
+          const r = await api('/api/crm/send-email', { method: 'POST', body: JSON.stringify({ action: 'test' }) });
+          toast(`Test email sent to ${r.to} — check your inbox!`);
+        } finally {
+          btn.disabled = false;
+        }
+      } else if (act === 'q-gmail-sync') {
+        btn.disabled = true;
+        try {
+          const r = await api('/api/crm/send-email', { method: 'POST', body: JSON.stringify({ action: 'sync_replies' }) });
+          toast(`Checked ${r.checked} threads: ${r.replied?.length || 0} replied, ${r.bounced?.length || 0} bounced`);
+          await loadAll();
+        } finally {
+          btn.disabled = false;
+        }
+      } else if (act === 'q-gmail-run-batch') {
+        if (!confirm('Send up to 6 approved partner emails / due E2–E5 follow-ups right now via edward@samavik.com?')) return;
+        btn.disabled = true;
+        try {
+          const r = await api('/api/crm/send-email', { method: 'POST', body: JSON.stringify({ action: 'run_drip_batch', max: 6 }) });
+          toast(`Batch complete: ${r.sent?.length || 0} sent (${r.sentToday}/${r.cap} today), ${r.errors?.length || 0} skipped`);
+          await loadAll();
+        } finally {
+          btn.disabled = false;
+        }
+      } else if (act === 'q-approve-drip') {
+        const c = state.companies.find((x) => x.id === id);
+        if (!c) return;
+        const subj = $('q-email-subj')?.value || '';
+        const body = $('q-email-body')?.value || '';
+        btn.disabled = true;
+        try {
+          const r = await api('/api/crm/send-email', { method: 'POST', body: JSON.stringify({ action: 'approve_drip', company_id: id, subject: subj, body }) });
+          const idx = state.companies.findIndex((x) => x.id === id);
+          if (idx >= 0 && r.company) state.companies[idx] = { ...state.companies[idx], ...r.company };
+          state.queuePinnedId = null;
+          renderAll();
+          toast(`Approved ${c.company} for Mon–Thu 9am Dubai Auto-Drip!`);
+        } finally {
+          btn.disabled = false;
+        }
+      } else if (act === 'q-gmail-send-now') {
+        const c = state.companies.find((x) => x.id === id);
+        if (!c) return;
+        const subj = $('q-email-subj')?.value || '';
+        const body = $('q-email-body')?.value || '';
+        btn.disabled = true;
+        btn.textContent = 'Sending via Gmail...';
+        try {
+          const r = await api('/api/crm/send-email', { method: 'POST', body: JSON.stringify({ action: 'send_now', company_id: id, step: 1, subject: subj, body, auto_followups: true }) });
+          const idx = state.companies.findIndex((x) => x.id === id);
+          if (idx >= 0 && r.company) {
+            state.companies[idx] = {
+              ...state.companies[idx],
+              ...r.company,
+              interaction_count: Number(state.companies[idx].interaction_count || 0) + 1,
+              last_summary: `Sent E1 via Gmail API to ${c.email}`,
+            };
+          }
+          state.dailyStats.email_today = Number(r.sentToday || (state.dailyStats.email_today || 0) + 1);
+          state.queuePinnedId = null;
+          renderAll();
+          toast(`Sent live via Gmail to ${c.email} (${state.dailyStats.email_today}/8 today) — next partner up!`);
+        } finally {
+          btn.disabled = false;
+        }
+      } else if (act === 'q-mode') {
         state.queueMode = key || 'linkedin';
         state.queuePinnedId = null;
         renderQueue();
