@@ -93,3 +93,37 @@ export function requireAuth(req, res) {
   }
   return true;
 }
+
+// Cryptographic HMAC approval seal bound to Vercel-only CRM_SESSION_SECRET.
+// Prevents any external/local DB write (even with DATABASE_URL) from approving or tampering
+// with an email recipient, subject, or sequence body for automated cron delivery.
+function canonicalApprovalPayload(companyId, email, seq) {
+  const s = seq && typeof seq === 'object' ? seq : {};
+  const steps = ['e1', 'e2', 'e3', 'e4', 'e5'].map((k) => ({
+    k,
+    s: String(s[k]?.subject || '').trim(),
+    b: String(s[k]?.body || '').trim(),
+  }));
+  return JSON.stringify({
+    id: Number(companyId),
+    to: String(email || '').trim().toLowerCase(),
+    steps,
+  });
+}
+
+export function signEmailApproval(companyId, email, seq) {
+  const payload = canonicalApprovalPayload(companyId, email, seq);
+  return crypto.createHmac('sha256', getSecret()).update(`drip-approval:${payload}`).digest('base64url');
+}
+
+export function verifyEmailApproval(companyId, email, seq, sig) {
+  if (!sig || typeof sig !== 'string') return false;
+  try {
+    const expected = signEmailApproval(companyId, email, seq);
+    const a = Buffer.from(sig, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}

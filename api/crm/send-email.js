@@ -1,5 +1,5 @@
 import { ensureSchema, getSql } from '../_lib/db.js';
-import { requireAuth } from '../_lib/auth.js';
+import { requireAuth, signEmailApproval, verifyEmailApproval } from '../_lib/auth.js';
 import { getAccessToken, getSenderInfo, inspectGmailThread, isGmailConfigured, sendGmailMessage } from '../_lib/gmail.js';
 
 export const DAILY_EMAIL_CAP = 8;
@@ -92,7 +92,7 @@ export async function syncRepliesAndBounces(sql) {
   return { checked: rows.length, replied, bounced };
 }
 
-export async function executeCompanyEmailSend(sql, { company, step, subjectOverride, bodyOverride, enableAutoFollowups = true }) {
+export async function executeCompanyEmailSend(sql, { company, step, subjectOverride, bodyOverride, enableAutoFollowups = true, requireApprovalSig = false }) {
   const sentToday = await getDubaiTodayEmailCount(sql);
   if (sentToday >= DAILY_EMAIL_CAP) {
     throw new Error(`Daily safe Gmail cap reached (${sentToday}/${DAILY_EMAIL_CAP} today in Dubai time). Resume tomorrow.`);
@@ -107,6 +107,13 @@ export async function executeCompanyEmailSend(sql, { company, step, subjectOverr
     throw new Error(`Safety block: ${company.company}'s email (${email}) is marked "${emailStatus}". Only Direct Verified or Public Verified emails can auto-send.`);
   }
 
+  // Cryptographic HMAC seal check for ALL automated / cron sends:
+  // Refuses to send if recipient or any E1-E5 text was altered outside Ed's authenticated CRM session.
+  const seq = (company.bespoke_sequence && typeof company.bespoke_sequence === 'object') ? company.bespoke_sequence : {};
+  if (requireApprovalSig && !verifyEmailApproval(company.id, email, seq, company.approval_sig)) {
+    throw new Error(`Security block: missing or invalid human approval seal on ${company.company}. Re-approve inside samavik.com/crm.`);
+  }
+
   // Server-side Orbis Cloud active slot protection
   const isPartner = company.deal_type !== 'direct_client' && company.cluster !== 'Direct Client';
   if (isPartner && company.partner_lane && !company.is_slot_holder) {
@@ -116,14 +123,12 @@ export async function executeCompanyEmailSend(sql, { company, step, subjectOverr
       LIMIT 1
     `;
     if (slotHolders[0] && step === 1) {
-      // Allow only if operator explicitly sent manually; wait — block automatic drip on held slots!
       if (!subjectOverride) {
         throw new Error(`Orbis slot guard: ${slotHolders[0].company} holds the active ${company.partner_lane} slot.`);
       }
     }
   }
 
-  const seq = (company.bespoke_sequence && typeof company.bespoke_sequence === 'object') ? company.bespoke_sequence : {};
   const stepKey = `e${step}`;
   const stepObj = seq[stepKey] || {};
   const subj = String(subjectOverride || stepObj.subject || `Dubai software partner (${company.company})`).trim();
@@ -168,14 +173,16 @@ export async function executeCompanyEmailSend(sql, { company, step, subjectOverr
   const nextDripStatus = step >= 5 ? 'completed' : enableAutoFollowups ? 'active' : 'paused';
   const nextStatus = ['Not Contacted', 'Not Sent'].includes(company.status) ? 'Contacted' : company.status;
 
-  // Persist edited subject/body back into bespoke_sequence if modified
+  // Persist edited subject/body back into bespoke_sequence and seal with Vercel-only HMAC if auto-followups enabled
   const updatedSeq = { ...seq, [stepKey]: { ...(stepObj || {}), subject: subj, body } };
+  const seal = enableAutoFollowups ? signEmailApproval(company.id, email, updatedSeq) : '';
 
   const updatedRows = await sql`
     UPDATE crm_companies
     SET status = ${nextStatus},
         sequence_step = GREATEST(COALESCE(sequence_step, 0), ${step}),
         drip_status = ${nextDripStatus},
+        approval_sig = ${seal},
         gmail_thread_id = ${sent.threadId || company.gmail_thread_id || ''},
         gmail_message_id = ${sent.rfcMessageId || company.gmail_message_id || ''},
         next_action = ${meta.nextAction},
@@ -259,6 +266,7 @@ export async function runDripBatch(sql, maxToSend = 6) {
         company: item.company,
         step: item.step,
         enableAutoFollowups: true,
+        requireApprovalSig: true,
       });
       sentList.push({ id: item.company.id, company: item.company.company, email: item.company.email, step: item.step, threadId: out.gmail.threadId });
       sentToday = out.sentToday;
@@ -334,9 +342,11 @@ export default async function handler(req, res) {
         if (body.subject !== undefined || body.body !== undefined) {
           seq.e1 = { ...(seq.e1 || {}), subject: String(body.subject ?? seq.e1?.subject ?? ''), body: String(body.body ?? seq.e1?.body ?? '') };
         }
+        const seal = signEmailApproval(id, company.email, seq);
         const upd = await sql`
           UPDATE crm_companies
           SET drip_status = 'approved',
+              approval_sig = ${seal},
               bespoke_sequence = ${JSON.stringify(seq)}::jsonb,
               next_action = 'Approved for Gmail Auto-Drip (Mon–Thu 09:00 Dubai)',
               updated_at = NOW()
@@ -349,7 +359,7 @@ export default async function handler(req, res) {
       if (action === 'pause_drip') {
         const upd = await sql`
           UPDATE crm_companies
-          SET drip_status = 'paused', updated_at = NOW()
+          SET drip_status = 'paused', approval_sig = '', updated_at = NOW()
           WHERE id = ${id}
           RETURNING *
         `;

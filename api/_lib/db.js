@@ -68,6 +68,7 @@ export async function ensureSchema() {
   await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS gmail_thread_id TEXT DEFAULT ''`;
   await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS gmail_message_id TEXT DEFAULT ''`;
   await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS last_reply_checked_at TIMESTAMPTZ`;
+  await sql`ALTER TABLE crm_companies ADD COLUMN IF NOT EXISTS approval_sig TEXT DEFAULT ''`;
 
   await sql`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_crm_companies_company_lower
