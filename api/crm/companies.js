@@ -64,7 +64,18 @@ export default async function handler(req, res) {
           c.meydan_neighbour DESC,
           c.company ASC
       `;
-      return res.status(200).json({ companies: rows });
+      const dailyRows = await sql`
+        SELECT
+          COUNT(*) FILTER (WHERE channel = 'linkedin' AND outcome = 'sent')::int AS linkedin_today,
+          COUNT(*) FILTER (WHERE channel = 'email' AND outcome = 'sent')::int AS email_today
+        FROM crm_interactions
+        WHERE (created_at AT TIME ZONE 'Asia/Dubai')::date = (NOW() AT TIME ZONE 'Asia/Dubai')::date
+      `;
+      const daily_stats = {
+        linkedin_today: Number(dailyRows[0]?.linkedin_today || 0),
+        email_today: Number(dailyRows[0]?.email_today || 0),
+      };
+      return res.status(200).json({ companies: rows, daily_stats });
     }
 
     if (req.method === 'POST') {

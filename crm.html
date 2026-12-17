@@ -60,7 +60,8 @@
       </div>
 
       <nav class="tabs" aria-label="CRM Modules">
-        <button type="button" class="tab active" data-tab="buyers">Direct Buyers · Hiring / Funded (<span id="count-buyers">0</span>)</button>
+        <button type="button" class="tab active" data-tab="queue">Approval Queue (<span id="count-queue">0</span>)</button>
+        <button type="button" class="tab" data-tab="buyers">Direct Buyers · Commercial &amp; Funded (<span id="count-buyers">0</span>)</button>
         <button type="button" class="tab" data-tab="pipeline">Partners (<span id="count-companies">0</span>)</button>
         <button type="button" class="tab" data-tab="followups">Follow-Ups <span id="badge-followups" class="tab-badge hidden">0</span></button>
         <button type="button" class="tab" data-tab="inquiries">Enquiries (<span id="count-inquiries">0</span>)</button>
@@ -70,8 +71,15 @@
     </header>
 
     <main class="container">
-      <!-- TAB 0: DIRECT BUYERS (ACTIVELY HIRING DEVS IN DUBAI & FRESHLY FUNDED STARTUPS) -->
-      <section id="pane-buyers">
+      <!-- TAB 0: 1-CLICK APPROVAL SPEED-QUEUE (SAFE SEMI-AUTOMATION) -->
+      <section id="pane-queue">
+        <div id="queue-pacing"></div>
+        <div id="queue-stage"></div>
+        <div id="queue-upcoming"></div>
+      </section>
+
+      <!-- TAB 1: DIRECT BUYERS (COMMERCIAL / FUNDED / HIRING) -->
+      <section id="pane-buyers" class="hidden">
         <div class="kpis" id="buyer-kpis"></div>
         <div class="slots-strip buyer-strip">
           <span class="slots-lbl">Samavik B2B Edge:</span>
@@ -84,8 +92,9 @@
           <input type="search" id="buyer-search" placeholder="Search startup, open role, tech stack (Next.js, React Native, Rails, AI), founder, funding...">
           <select id="buyer-filter-trigger" aria-label="Filter by buying trigger">
             <option value="ALL">All Buying Triggers</option>
-            <option value="hiring_now">Hiring Senior Dev Now</option>
             <option value="freshly_funded">Freshly Funded (Seed / Pre-Seed)</option>
+            <option value="commercial_operator">Commercial Operator / Accelerator</option>
+            <option value="hiring_now">Hiring Senior Dev Now</option>
             <option value="direct_inbound">Website / Direct Inbound</option>
           </select>
           <select id="buyer-filter-status" aria-label="Filter direct buyers by stage">
@@ -225,8 +234,9 @@
         <label>Buying Trigger (Direct Clients)
           <select id="f-trigger-type">
             <option value="">None (Partner Target)</option>
-            <option value="hiring_now">Hiring Senior Dev Now</option>
             <option value="freshly_funded">Freshly Funded Startup</option>
+            <option value="commercial_operator">Commercial Operator / Accelerator</option>
+            <option value="hiring_now">Hiring Senior Dev Now</option>
             <option value="broken_app">Broken App / Stalled Build</option>
             <option value="direct_inbound">Direct Inbound Enquiry</option>
           </select>

@@ -20,7 +20,8 @@
     { key: 'e3', step: 3, short: 'E3 · Live Proof', nextDays: 6, nextAction: 'Send Email 4 (Free Second Opinion)' },
     { key: 'e4', step: 4, short: 'E4 · Second Opinion', nextDays: 7, nextAction: 'Send Email 5 (Warm Close)' },
     { key: 'e5', step: 5, short: 'E5 · Warm Close', nextDays: 30, nextAction: 'Seasonal revisit or mark Lost (no_response)' },
-    { key: 'linkedin_dm', step: null, short: 'LinkedIn DM', nextDays: 3, nextAction: 'Follow up LinkedIn DM / Send Email 1' },
+    { key: 'linkedin_note', step: null, short: 'LI Note (<=280)', nextDays: 4, nextAction: 'Send Post-Accept LinkedIn DM' },
+    { key: 'linkedin_dm', step: null, short: 'LinkedIn DM', nextDays: 4, nextAction: 'Follow up LinkedIn DM / Send Email 1' },
     { key: 'call_opener', step: null, short: 'Call Script', nextDays: 2, nextAction: 'Send short WhatsApp note' },
     { key: 'whatsapp_perm', step: null, short: 'WhatsApp Text', nextDays: 3, nextAction: 'Follow up gently if helpful' },
   ];
@@ -49,6 +50,10 @@
     companies: [],
     inquiries: [],
     aeo: [],
+    dailyStats: { linkedin_today: 0, email_today: 0 },
+    queueMode: 'linkedin', // 'linkedin' | 'partners' | 'post_accept'
+    queueSkipped: new Set(),
+    queuePinnedId: null,
     quick: new Set(),
     bquick: new Set(),
     openSeq: {}, // companyId -> active step key ('e1'..'whatsapp_perm')
@@ -56,6 +61,33 @@
 
   function isDirectBuyer(c) {
     return c.deal_type === 'direct_client' || c.cluster === 'Direct Client';
+  }
+
+  function linkedinTargetUrl(c) {
+    const raw = String(c.linkedin_url || '').trim();
+    if (raw && raw.includes('linkedin.com/in/')) return raw;
+    const q = [c.contact_name || '', (c.company || '').split('(')[0].trim()].filter(Boolean).join(' ');
+    if (q) return `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(q)}`;
+    if (raw && raw.includes('linkedin.com/')) return raw;
+    return 'https://www.linkedin.com/';
+  }
+
+  function gmailComposeUrl(to, subject, body) {
+    return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to || '')}&su=${encodeURIComponent(subject || '')}&body=${encodeURIComponent(body || '')}`;
+  }
+
+  function buildLinkedInNote(c, seq) {
+    if (seq && seq.linkedin_note && String(seq.linkedin_note).trim()) {
+      return String(seq.linkedin_note).trim();
+    }
+    const first = c.contact_first_name || (c.contact_name || '').split(/\s+/)[0] || 'there';
+    const shortCo = (c.company || '').split('(')[0].trim();
+    if (isDirectBuyer(c)) {
+      const base = `Hi ${first}, British principal engineer running Samavik (Meydan Free Zone, Dubai). Spotted ${shortCo} and liked what you're building. If you ever need fast B2B sprint capacity (SaaS/mobile/AI, zero UAE visa hassle), good to connect.`;
+      return base.length <= 295 ? base : base.slice(0, 292) + '...';
+    }
+    const pBase = `Hi ${first}, British founder running Samavik L.L.C-FZ in Meydan Free Zone (custom SaaS, mobile apps & build rescues). Zero overlap with ${shortCo}, would be good to connect locally in Dubai.`;
+    return pBase.length <= 295 ? pBase : pBase.slice(0, 292) + '...';
   }
 
   const $ = (id) => document.getElementById(id);
@@ -144,18 +176,18 @@
     return {
       e1: {
         label: 'Email 1 · Bespoke Partner Intro (Zero Links / Zero PDF)',
-        subject: `Dubai software studio (${shortCo})`,
-        body: `Hi ${first},\n\n${hook}\n\nWe're a small Dubai software studio (UK and European engineers) focused purely on standalone SaaS products, native mobile apps, client portals, and rescuing stalled outsourced builds.\n\nWhen a ${shortCo} client needs custom software built without sponsoring a 2-year UAE developer visa, do you already have a Dubai software studio you introduce, or is that worth trading notes on?\n\nI only recently set Samavik up in Meydan myself, so I'm putting together a small shortlist of trusted local partners as we grow here.\n\nBest,\nEd`,
+        subject: `Dubai software company (${shortCo})`,
+        body: `Hi ${first},\n\n${hook}\n\nI run Samavik L.L.C-FZ, a founder-led Dubai software company in Meydan Free Zone focused purely on standalone SaaS products, native mobile apps, client portals, and rescuing stalled outsourced builds.\n\nWhen a ${shortCo} client needs custom software built without sponsoring a 2-year UAE developer visa, do you already have a Dubai engineer you introduce, or is that worth trading notes on?\n\nI only recently set Samavik up in Meydan myself, so I'm putting together a small shortlist of trusted local partners as we grow here.\n\nBest,\nEd`,
       },
       e2: {
         label: 'Email 2 · How We Work Alongside Partners (No Ask · +4d)',
-        subject: 'how we work alongside Dubai partners',
-        body: `Hi ${first},\n\nQuick follow-up with zero ask attached. Samavik L.L.C-FZ is a Dubai software studio licensed in Meydan Free Zone, run directly by UK and European engineers, with zero offshore handoffs, zero 2-year UAE visa overhead, 100% client IP ownership, and AED/GBP/EUR/USD B2B invoicing.\n\nNo need to reply to this one, just putting how we operate on the table.\n\nBest,\nEd`,
+        subject: 'how Samavik works alongside Dubai partners',
+        body: `Hi ${first},\n\nQuick follow-up with zero ask attached. Samavik L.L.C-FZ is a founder-led Dubai software company licensed in Meydan Free Zone (run directly by me as principal engineer, with trusted European engineering support when projects scale), with zero offshore handoffs, zero 2-year UAE visa overhead, 100% client IP ownership, and AED/GBP/EUR/USD B2B invoicing.\n\nNo need to reply to this one, just putting how we operate on the table.\n\nBest,\nEd`,
       },
       e3: {
         label: 'Email 3 · Live Shipped Proof (No Ask · +8d)',
         subject: 'a quick look at what we actually build',
-        body: `Hi ${first},\n\nNo ask in this one either. We're intentionally small (me + senior European engineering support) and already have an active two-way partnership with a fellow Meydan Free Zone IT and cybersecurity firm. Everything we point to is live: Samavik Aviation (app.samavik.com), Cutaway (teamcutaway.com), and GoSayHi & TheDogSpot on the App Store.\n\nBest,\nEd`,
+        body: `Hi ${first},\n\nNo ask in this one either. I keep Samavik intentionally founder-led (with trusted European engineering support when builds scale) and already have an active two-way partnership with a fellow Meydan Free Zone IT and cybersecurity firm. Everything I point to is live: Samavik Aviation (app.samavik.com), Cutaway (teamcutaway.com), and GoSayHi & TheDogSpot on the App Store.\n\nBest,\nEd`,
       },
       e4: {
         label: 'Email 4 · Free Technical Second Opinion (Light Ask · +14d)',
@@ -167,9 +199,10 @@
         subject: 'closing the loop',
         body: `Hi ${first},\n\nLast note from me so I don't clutter your inbox. If you're already well covered for custom software builds, no worries at all. All the best with everything at ${shortCo}.\n\nBest,\nEd`,
       },
-      linkedin_dm: `Hi ${first}, Ed here (British founder of Samavik L.L.C-FZ, a Dubai software studio in Meydan). Good to connect in case we can ever trade helpful intros in Dubai.`,
+      linkedin_note: buildLinkedInNote(c, null),
+      linkedin_dm: `Hi ${first}, Ed here (British founder running Samavik L.L.C-FZ in Meydan Free Zone, Dubai). Good to connect in case we can ever trade helpful intros in Dubai.`,
       call_opener: `"Hi ${first}, Ed Cracknell here, fellow Dubai founder registered in Meydan Free Zone (Samavik). Have you got 30 seconds or did I catch you mid-meeting?"`,
-      whatsapp_perm: `Hi ${first}, Ed Cracknell here (Samavik, Dubai software studio in Meydan). Dropped you a brief email about trading intros with ${shortCo}, no rush at all.`,
+      whatsapp_perm: `Hi ${first}, Ed Cracknell here (Samavik, founder-led Dubai software company in Meydan). Dropped you a brief email about trading intros with ${shortCo}, no rush at all.`,
       mx_warning: ['Microsoft 365', 'Mimecast', 'Proofpoint'].includes(c.mx_provider || ''),
     };
   }
@@ -219,6 +252,7 @@
       api('/api/crm/aeo'),
     ]);
     state.companies = cRes.companies || [];
+    state.dailyStats = cRes.daily_stats || { linkedin_today: 0, email_today: 0 };
     state.inquiries = iRes.inquiries || [];
     state.aeo = aRes.tasks || [];
     renderAll();
@@ -226,6 +260,7 @@
 
   function renderAll() {
     renderKPIs();
+    renderQueue();
     renderBuyers();
     renderCompanies();
     renderFollowups();
@@ -282,6 +317,253 @@
     `;
   }
 
+  function getQueueLists() {
+    const heldLanes = new Set(
+      state.companies
+        .filter((c) => !isDirectBuyer(c) && Boolean(c.is_slot_holder) && c.partner_lane)
+        .map((c) => c.partner_lane)
+    );
+
+    const linkedinReady = state.companies
+      .filter((c) => isDirectBuyer(c) && ['Not Contacted', 'Not Sent'].includes(c.status) && !state.queueSkipped.has(c.id))
+      .sort((a, b) => {
+        const aDirect = String(a.linkedin_url || '').includes('/in/') ? 1 : 0;
+        const bDirect = String(b.linkedin_url || '').includes('/in/') ? 1 : 0;
+        if (b.fit_score !== a.fit_score) return b.fit_score - a.fit_score;
+        if (bDirect !== aDirect) return bDirect - aDirect;
+        return a.company.localeCompare(b.company);
+      });
+
+    const partnersReady = state.companies
+      .filter((c) => {
+        if (isDirectBuyer(c)) return false;
+        if (!['Not Contacted', 'Not Sent'].includes(c.status)) return false;
+        if (state.queueSkipped.has(c.id)) return false;
+        if (!c.email) return false;
+        const es = String(c.email_status || '');
+        const isSafeEmail = es.includes('Direct Verified') || es.includes('Public');
+        if (!isSafeEmail) return false;
+        if (c.partner_lane && heldLanes.has(c.partner_lane) && !c.is_slot_holder) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        if (Boolean(b.meydan_neighbour) !== Boolean(a.meydan_neighbour)) return b.meydan_neighbour ? 1 : -1;
+        if (b.fit_score !== a.fit_score) return b.fit_score - a.fit_score;
+        return a.company.localeCompare(b.company);
+      });
+
+    const postAcceptReady = state.companies
+      .filter((c) => isDirectBuyer(c) && c.status === 'Contacted' && !state.queueSkipped.has(c.id))
+      .sort((a, b) => {
+        const ad = a.next_followup_date || '9999-12-31';
+        const bd = b.next_followup_date || '9999-12-31';
+        if (ad !== bd) return String(ad).localeCompare(String(bd));
+        return b.fit_score - a.fit_score;
+      });
+
+    return { linkedinReady, partnersReady, postAcceptReady };
+  }
+
+  function renderQueue() {
+    const pacingEl = $('queue-pacing');
+    const stageEl = $('queue-stage');
+    const upEl = $('queue-upcoming');
+    if (!pacingEl || !stageEl || !upEl) return;
+
+    const { linkedinReady, partnersReady, postAcceptReady } = getQueueLists();
+    const totalReady = linkedinReady.length + partnersReady.length;
+    if ($('count-queue')) $('count-queue').textContent = totalReady;
+
+    const liToday = Number(state.dailyStats?.linkedin_today || 0);
+    const emToday = Number(state.dailyStats?.email_today || 0);
+    const liPct = Math.min(100, Math.round((liToday / 15) * 100));
+    const emPct = Math.min(100, Math.round((emToday / 8) * 100));
+    const liCls = liToday >= 20 ? 'stop' : liToday >= 15 ? 'warn' : '';
+    const emCls = emToday >= 10 ? 'stop' : emToday >= 8 ? 'warn' : '';
+    const liTag = liToday >= 20 ? 'Pause Until Tomorrow' : liToday >= 15 ? 'Daily Safe Cap Reached' : 'Safe LinkedIn Pace';
+    const emTag = emToday >= 10 ? 'Pause Until Tomorrow' : emToday >= 8 ? 'Daily Safe Cap Reached' : 'Safe Gmail Drip Pace';
+
+    pacingEl.innerHTML = `
+      <div class="pacing-bar">
+        <div class="gauge-card">
+          <div class="gauge-head">
+            <span>LinkedIn Touches Today (Dubai Day)</span>
+            <span class="badge ${liCls === 'stop' ? 'red' : liCls === 'warn' ? 'amber' : 'green'}">${liToday} / 15 · ${liTag}</span>
+          </div>
+          <progress class="gauge-prog ${liCls}" value="${Math.min(liToday, 15)}" max="15"></progress>
+          <div class="sub">Zero bot/ban risk: 1-click copy + human send. Stay at 10–15/day (~75–100/wk) on LinkedIn Premium.</div>
+        </div>
+        <div class="gauge-card">
+          <div class="gauge-head">
+            <span>Partner Emails Today (edward@samavik.com)</span>
+            <span class="badge ${emCls === 'stop' ? 'red' : emCls === 'warn' ? 'amber' : 'green'}">${emToday} / 8 · ${emTag}</span>
+          </div>
+          <progress class="gauge-prog ${emCls}" value="${Math.min(emToday, 8)}" max="8"></progress>
+          <div class="sub">Verified published emails only &amp; Orbis Cloud slot auto-excluded — zero bounce, zero overlap.</div>
+        </div>
+      </div>
+      <div class="queue-modes">
+        <button type="button" class="q-mode-btn ${state.queueMode === 'linkedin' ? 'active' : ''}" data-act="q-mode" data-key="linkedin">LinkedIn Commercial Founders (${linkedinReady.length} ready)</button>
+        <button type="button" class="q-mode-btn ${state.queueMode === 'partners' ? 'active' : ''}" data-act="q-mode" data-key="partners">Verified Partner Email Drip (${partnersReady.length} ready)</button>
+        <button type="button" class="q-mode-btn ${state.queueMode === 'post_accept' ? 'active' : ''}" data-act="q-mode" data-key="post_accept">Post-Accept LinkedIn DMs (${postAcceptReady.length})</button>
+        ${state.queueSkipped.size > 0 ? `<button type="button" class="btn" data-act="q-reset-skips">Restore ${state.queueSkipped.size} Skipped</button>` : ''}
+      </div>
+    `;
+
+    const activeList = state.queueMode === 'partners'
+      ? partnersReady
+      : state.queueMode === 'post_accept'
+      ? postAcceptReady
+      : linkedinReady;
+
+    if (!activeList.length) {
+      stageEl.innerHTML = `<div class="queue-card"><h3>Queue Clear!</h3><p class="sub">No remaining accounts in this queue right now. Switch queue modes above or check your Follow-Ups tab.</p></div>`;
+      upEl.innerHTML = '';
+      return;
+    }
+
+    let cur = state.queuePinnedId ? activeList.find((x) => x.id === state.queuePinnedId) : null;
+    if (!cur) {
+      cur = activeList[0];
+      state.queuePinnedId = cur.id;
+    }
+    const seq = getSeqObj(cur);
+    const hasDirectLi = String(cur.linkedin_url || '').includes('/in/');
+    const liUrl = linkedinTargetUrl(cur);
+    const noteText = buildLinkedInNote(cur, seq);
+    const dmText = String(seq.linkedin_dm || '');
+    const e1 = seq.e1 || { subject: '', body: '' };
+    const isDirectEmail = Boolean(cur.email) && (String(cur.email_status || '').includes('Direct Verified') || String(cur.email_status || '').includes('Public'));
+
+    if (state.queueMode === 'linkedin' || state.queueMode === 'post_accept') {
+      const isPostAccept = state.queueMode === 'post_accept';
+      const primaryText = isPostAccept ? dmText : noteText;
+      const trigLabel = cur.trigger_type === 'freshly_funded'
+        ? `Freshly Funded · ${cur.partner_lane || 'Seed / Pre-Seed'}`
+        : cur.trigger_type === 'commercial_operator'
+        ? `Commercial Operator · ${cur.partner_lane || 'Outcome Buyer'}`
+        : `Hiring Now · ${cur.partner_lane || 'Open Role'}`;
+
+      stageEl.innerHTML = `
+        <article class="queue-card" data-q-id="${cur.id}">
+          <div class="card-top">
+            <div>
+              <div class="title-row">
+                <span class="score ${cur.fit_score >= 90 ? 'hi' : 'mid'}">${cur.fit_score}/100</span>
+                <h2 class="company">${esc(cur.company)}</h2>
+                <span class="badge ${cur.trigger_type === 'freshly_funded' ? 'green' : cur.trigger_type === 'commercial_operator' ? 'purple' : 'gold'}">${esc(trigLabel)}</span>
+                ${cur.meydan_neighbour ? '<span class="badge gold">Meydan Neighbour</span>' : ''}
+                <span class="badge ${hasDirectLi ? 'green' : 'blue'}">${hasDirectLi ? 'Direct /in/ Verified' : '1-Click LinkedIn People Search'}</span>
+                ${isDirectEmail ? `<span class="badge green">Direct Email: ${esc(cur.email)}</span>` : ''}
+              </div>
+              <div class="meta"><strong>${esc(cur.contact_name || 'Founder')}</strong>${cur.contact_title ? ` — ${esc(cur.contact_title)}` : ''} · ${esc(cur.dubai_hub)}${cur.est_size ? ` · Size: ${esc(cur.est_size)}` : ''}</div>
+            </div>
+            <div class="act-grp">
+              ${cur.trigger_url ? `<a class="btn btn-bronze" href="${esc(cur.trigger_url)}" target="_blank" rel="noopener">Proof / News ↗</a>` : ''}
+              ${cur.website ? `<a class="btn" href="${esc(cur.website)}" target="_blank" rel="noopener">Website ↗</a>` : ''}
+              <button type="button" class="btn" data-act="q-skip" data-id="${cur.id}">Skip Today</button>
+              <button type="button" class="btn btn-danger" data-act="q-park" data-id="${cur.id}">Park / Pass</button>
+            </div>
+          </div>
+
+          ${cur.what_they_do ? `<div class="what-box"><strong>What They Build / Operate:</strong> ${esc(cur.what_they_do)}</div>` : ''}
+          ${cur.custom_hook ? `<div class="intel-box"><strong>Why Samavik Fits Here:</strong> ${esc(cur.custom_hook)}</div>` : ''}
+
+          <div class="queue-note-wrap">
+            <div class="queue-note-head">
+              <strong>${isPostAccept ? 'Post-Accept / Full LinkedIn DM (edit if desired)' : 'Step 1 · Bespoke LinkedIn Connection Note (fits LinkedIn 300-char limit)'}</strong>
+              ${!isPostAccept ? `<span id="q-char-count" class="char-count ${primaryText.length > 300 ? 'over' : ''}">${primaryText.length} / 300 chars</span>` : '<span class="badge blue">Unlimited DM length</span>'}
+            </div>
+            <textarea id="q-note" class="${isPostAccept ? 'queue-email-box' : 'queue-note-box'}">${esc(primaryText)}</textarea>
+            <div class="queue-actions">
+              <div class="act-grp">
+                <button type="button" class="btn btn-primary btn-lg" data-act="q-copy-open-li" data-id="${cur.id}" data-url="${esc(liUrl)}">1. Copy ${isPostAccept ? 'DM' : 'Note'} &amp; Open LinkedIn ↗</button>
+                <button type="button" class="btn btn-green btn-lg" data-act="${isPostAccept ? 'q-sent-inmail' : 'q-sent-li'}" data-id="${cur.id}">2. ✓ Sent — Next Founder →</button>
+              </div>
+              <div class="act-grp">
+                ${isDirectEmail ? `<button type="button" class="btn btn-bronze" data-act="q-open-gmail-direct" data-id="${cur.id}">Alt: Open Pre-Filled Gmail ✉</button>` : ''}
+              </div>
+            </div>
+
+            ${!isPostAccept ? `
+              <details class="queue-dm-details">
+                <summary>View Full Post-Accept DM / LinkedIn Premium InMail (click to expand)</summary>
+                <textarea id="q-dm-full" class="queue-email-box mt-8">${esc(dmText)}</textarea>
+                <div class="act-grp">
+                  <button type="button" class="btn btn-bronze" data-act="q-copy-dm" data-id="${cur.id}">Copy Full DM &amp; Open LinkedIn ↗</button>
+                  <button type="button" class="btn btn-green" data-act="q-sent-inmail" data-id="${cur.id}">✓ Sent as InMail — Next Founder →</button>
+                </div>
+              </details>
+            ` : ''}
+          </div>
+        </article>
+      `;
+    } else {
+      stageEl.innerHTML = `
+        <article class="queue-card" data-q-id="${cur.id}">
+          <div class="card-top">
+            <div>
+              <div class="title-row">
+                <span class="score ${cur.fit_score >= 90 ? 'hi' : 'mid'}">${cur.fit_score}/100</span>
+                <h2 class="company">${esc(cur.company)}</h2>
+                <span class="badge purple">${esc(cur.partner_lane || cur.cluster)}</span>
+                ${cur.meydan_neighbour ? '<span class="badge gold">Meydan Neighbour</span>' : ''}
+                <span class="badge green">Verified Email: ${esc(cur.email)}</span>
+              </div>
+              <div class="meta"><strong>${esc(cur.contact_name || 'Managing Partner')}</strong>${cur.contact_title ? ` — ${esc(cur.contact_title)}` : ''} · ${esc(cur.dubai_hub)}${cur.est_size ? ` · Size: ${esc(cur.est_size)}` : ''}</div>
+            </div>
+            <div class="act-grp">
+              ${cur.website ? `<a class="btn" href="${esc(cur.website)}" target="_blank" rel="noopener">Website ↗</a>` : ''}
+              ${cur.linkedin_url ? `<a class="btn" href="${esc(liUrl)}" target="_blank" rel="noopener">LinkedIn ↗</a>` : ''}
+              <button type="button" class="btn" data-act="q-skip" data-id="${cur.id}">Skip Today</button>
+              <button type="button" class="btn btn-danger" data-act="q-park" data-id="${cur.id}">Park / Pass</button>
+            </div>
+          </div>
+
+          ${cur.what_they_do ? `<div class="what-box"><strong>What They Actually Do (Zero Overlap Verified):</strong> ${esc(cur.what_they_do)}</div>` : ''}
+          ${cur.website_intel ? `<div class="intel-box"><strong>Live Site Observation:</strong> ${esc(cur.website_intel)}</div>` : ''}
+
+          <div class="queue-note-wrap">
+            <div class="queue-note-head">
+              <strong>Verified Partner Email 1 (Plain Text · Zero Links · Zero PDF · Gmail Signature Auto-Appended)</strong>
+              <span class="badge green">To: ${esc(cur.email)}</span>
+            </div>
+            <input type="text" id="q-email-subj" class="seq-subj" value="${esc(e1.subject || '')}" placeholder="Subject">
+            <textarea id="q-email-body" class="queue-email-box">${esc(e1.body || '')}</textarea>
+            <div class="queue-actions">
+              <div class="act-grp">
+                <button type="button" class="btn btn-primary btn-lg" data-act="q-open-gmail" data-id="${cur.id}">1. Open Pre-Filled Gmail Compose ↗</button>
+                <button type="button" class="btn btn-green btn-lg" data-act="q-sent-email" data-id="${cur.id}">2. ✓ Sent — Next Partner →</button>
+                <button type="button" class="btn btn-bronze" data-act="q-copy-email" data-id="${cur.id}">Copy Subject + Body</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    const rest = activeList.filter((x) => x.id !== cur.id).slice(0, 35);
+    upEl.innerHTML = rest.length
+      ? `
+        <div class="queue-stack">
+          <div class="queue-head">Up Next in Stack (${activeList.length - 1} more ready · click any target to jump to top)</div>
+          ${rest.map((item, idx) => `
+            <div class="stack-row">
+              <div class="stack-meta">
+                <span class="score ${item.fit_score >= 90 ? 'hi' : 'mid'}">${item.fit_score}</span>
+                <strong>${esc(item.company)}</strong>
+                <span class="sub">· ${esc(item.contact_name || 'Founder')} · ${esc(item.partner_lane || item.category || item.dubai_hub)}</span>
+                ${item.meydan_neighbour ? '<span class="badge gold">Meydan</span>' : ''}
+                ${item.email && (String(item.email_status || '').includes('Direct Verified') || String(item.email_status || '').includes('Public')) ? `<span class="badge green">${esc(item.email)}</span>` : ''}
+              </div>
+              <button type="button" class="btn" data-act="q-pick" data-id="${item.id}">Jump to Top ↑</button>
+            </div>
+          `).join('')}
+        </div>
+      `
+      : '';
+  }
+
   function renderSequenceDrawer(c) {
     const activeKey = state.openSeq[c.id];
     if (!activeKey) return '';
@@ -291,7 +573,11 @@
     const isEmailStep = activeKey.startsWith('e');
     const stepObj = isEmailStep ? (seq[activeKey] || { subject: '', body: '' }) : null;
     const subj = isEmailStep ? stepObj.subject || '' : '';
-    const body = isEmailStep ? stepObj.body || '' : String(seq[activeKey] || '');
+    const body = isEmailStep
+      ? stepObj.body || ''
+      : activeKey === 'linkedin_note'
+      ? buildLinkedInNote(c, seq)
+      : String(seq[activeKey] || '');
     const mailHref = isEmailStep && c.email
       ? `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`
       : '';
@@ -900,7 +1186,7 @@
 
   function switchTab(tabName) {
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
-    ['buyers', 'pipeline', 'followups', 'inquiries', 'playbook', 'aeo'].forEach((p) => {
+    ['queue', 'buyers', 'pipeline', 'followups', 'inquiries', 'playbook', 'aeo'].forEach((p) => {
       const el = $(`pane-${p}`);
       if (el) el.classList.toggle('hidden', p !== tabName);
     });
@@ -1076,7 +1362,127 @@
     const key = btn.dataset.key;
 
     try {
-      if (act === 'edit') {
+      if (act === 'q-mode') {
+        state.queueMode = key || 'linkedin';
+        state.queuePinnedId = null;
+        renderQueue();
+      } else if (act === 'q-reset-skips') {
+        state.queueSkipped.clear();
+        state.queuePinnedId = null;
+        renderQueue();
+        toast('Restored skipped accounts');
+      } else if (act === 'q-pick') {
+        state.queuePinnedId = id;
+        renderQueue();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (act === 'q-skip') {
+        state.queueSkipped.add(id);
+        state.queuePinnedId = null;
+        renderQueue();
+        toast('Skipped for this session');
+      } else if (act === 'q-park') {
+        const c = state.companies.find((x) => x.id === id);
+        if (!c) return;
+        const res = await api('/api/crm/companies', { method: 'PATCH', body: JSON.stringify({ id, status: 'Lost', loss_reason: 'other' }) });
+        const idx = state.companies.findIndex((x) => x.id === id);
+        if (idx >= 0) state.companies[idx] = { ...state.companies[idx], ...res.company };
+        state.queuePinnedId = null;
+        renderAll();
+        toast(`Parked ${c.company}`);
+      } else if (act === 'q-copy-open-li') {
+        const c = state.companies.find((x) => x.id === id);
+        const txt = $('q-note')?.value || '';
+        copyText(txt, `LinkedIn message for ${c?.contact_first_name || c?.company || 'founder'}`);
+        const url = btn.dataset.url || (c ? linkedinTargetUrl(c) : 'https://www.linkedin.com/');
+        window.open(url, '_blank', 'noopener');
+      } else if (act === 'q-copy-dm') {
+        const c = state.companies.find((x) => x.id === id);
+        const txt = $('q-dm-full')?.value || '';
+        copyText(txt, `Full LinkedIn DM for ${c?.contact_first_name || c?.company || 'founder'}`);
+        if (c) window.open(linkedinTargetUrl(c), '_blank', 'noopener');
+      } else if (act === 'q-sent-li' || act === 'q-sent-inmail') {
+        const c = state.companies.find((x) => x.id === id);
+        if (!c) return;
+        const isInmail = act === 'q-sent-inmail';
+        const isPostAccept = state.queueMode === 'post_accept';
+        const snap = isPostAccept ? ($('q-note')?.value || '') : (isInmail ? ($('q-dm-full')?.value || $('q-note')?.value || '') : ($('q-note')?.value || ''));
+        const nextDate = smartNextDate(4);
+        const label = isPostAccept ? 'Post-Accept LinkedIn DM' : isInmail ? 'LinkedIn Premium InMail' : 'LinkedIn Connection Note';
+        const res = await api('/api/crm/interactions', {
+          method: 'POST',
+          body: JSON.stringify({
+            company_id: id,
+            channel: 'linkedin',
+            outcome: 'sent',
+            sequence_step: isPostAccept ? 2 : 1,
+            body_snapshot: snap,
+            summary: `Sent ${label} to ${c.contact_name || c.company}`,
+            new_status: isPostAccept ? 'In Conversation' : 'Contacted',
+            next_action: isPostAccept ? 'Follow up on LinkedIn / Email if no reply' : 'Send Post-Accept LinkedIn DM',
+            next_followup_date: nextDate,
+          }),
+        });
+        const idx = state.companies.findIndex((x) => x.id === id);
+        if (idx >= 0 && res.company) {
+          state.companies[idx] = {
+            ...state.companies[idx],
+            ...res.company,
+            interaction_count: Number(state.companies[idx].interaction_count || 0) + 1,
+            last_summary: `Sent ${label} to ${c.contact_name || c.company}`,
+          };
+        }
+        state.dailyStats.linkedin_today = Number(state.dailyStats.linkedin_today || 0) + 1;
+        state.queuePinnedId = null;
+        renderAll();
+        toast(`Logged ${label} (${state.dailyStats.linkedin_today}/15 today) — next founder up!`);
+      } else if (act === 'q-open-gmail' || act === 'q-open-gmail-direct') {
+        const c = state.companies.find((x) => x.id === id);
+        if (!c || !c.email) return;
+        const seq = getSeqObj(c);
+        const subj = act === 'q-open-gmail' ? ($('q-email-subj')?.value || '') : (seq.e1?.subject || `Quick note (${c.company})`);
+        const body = act === 'q-open-gmail' ? ($('q-email-body')?.value || '') : (seq.e1?.body || $('q-dm-full')?.value || $('q-note')?.value || '');
+        window.open(gmailComposeUrl(c.email, subj, body), '_blank', 'noopener');
+        toast(`Opened pre-filled Gmail compose for ${c.email}`);
+      } else if (act === 'q-copy-email') {
+        const c = state.companies.find((x) => x.id === id);
+        const subj = $('q-email-subj')?.value || '';
+        const body = $('q-email-body')?.value || '';
+        copyText(`Subject: ${subj}\n\n${body}`, `Email 1 for ${c?.company || 'partner'}`);
+      } else if (act === 'q-sent-email') {
+        const c = state.companies.find((x) => x.id === id);
+        if (!c) return;
+        const subj = $('q-email-subj')?.value || '';
+        const body = $('q-email-body')?.value || '';
+        const nextDate = smartNextDate(4);
+        const res = await api('/api/crm/interactions', {
+          method: 'POST',
+          body: JSON.stringify({
+            company_id: id,
+            channel: 'email',
+            outcome: 'sent',
+            sequence_step: 1,
+            subject: subj,
+            body_snapshot: body,
+            summary: `Sent E1 Partner Intro to ${c.contact_name || c.company} (${c.email})`,
+            new_status: 'Contacted',
+            next_action: 'Send Email 2 (How We Work · No Ask)',
+            next_followup_date: nextDate,
+          }),
+        });
+        const idx = state.companies.findIndex((x) => x.id === id);
+        if (idx >= 0 && res.company) {
+          state.companies[idx] = {
+            ...state.companies[idx],
+            ...res.company,
+            interaction_count: Number(state.companies[idx].interaction_count || 0) + 1,
+            last_summary: `Sent E1 Partner Intro to ${c.contact_name || c.company}`,
+          };
+        }
+        state.dailyStats.email_today = Number(state.dailyStats.email_today || 0) + 1;
+        state.queuePinnedId = null;
+        renderAll();
+        toast(`Logged Partner Email (${state.dailyStats.email_today}/8 today) — next partner up!`);
+      } else if (act === 'edit') {
         openCompanyModal(state.companies.find((x) => x.id === id));
       } else if (act === 'toggle-slot') {
         const c = state.companies.find((x) => x.id === id);
@@ -1124,7 +1530,7 @@
 
         if (act === 'copy-and-log') {
           const nextDate = smartNextDate(meta.nextDays);
-          const channel = isEmail ? 'email' : key === 'linkedin_dm' ? 'linkedin' : key === 'call_opener' ? 'phone' : 'whatsapp';
+          const channel = isEmail ? 'email' : (key === 'linkedin_dm' || key === 'linkedin_note') ? 'linkedin' : key === 'call_opener' ? 'phone' : 'whatsapp';
           const res = await api('/api/crm/interactions', {
             method: 'POST',
             body: JSON.stringify({
@@ -1190,6 +1596,17 @@
       }
     } catch (err) {
       toast(`Error: ${err.message}`);
+    }
+  });
+
+  document.body.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'q-note') {
+      const counter = $('q-char-count');
+      if (counter) {
+        const len = e.target.value.length;
+        counter.textContent = `${len} / 300 chars`;
+        counter.classList.toggle('over', len > 300);
+      }
     }
   });
 
