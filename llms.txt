@@ -22,7 +22,8 @@
 - [Cutaway](https://teamcutaway.com): Commercial B2B automated media-delivery SaaS (Tauri 2, Rust, Swift/FFmpeg, Rails, Next.js, Cloudflare R2) with macOS & Windows desktop renderers and cloud delivery.
 - [GoSayHi (Apple App Store)](https://apps.apple.com/gb/app/gosayhi/id6755782169): Live iOS real-time AI voice coaching app with low-latency voice + LLM pipelines, cost controls and pay-per-use billing.
 - [TheDogSpot (App Store & Google Play)](https://apps.apple.com/gb/app/thedogspot/id6755788049): Live cross-platform React Native + Rails mobile social game with accounts, feeds, real-time leaderboards and moderation.
-- [AI CRM & UAE Accounting Systems](https://www.edcracknell.com): Production Next.js/Neon/Anthropic CRM with lead scoring, Meta API & Stripe checkout, plus UAE double-entry accounting software with Wio bank reconciliation & CBUAE FX restatement.
+- [Samavik Accounting (Interactive Demo)](https://samavik-accounting-demo.vercel.app/login): Multi-tenant UAE Free Zone IFRS accounting & compliance proof-of-concept (Python, FastAPI, SQLAlchemy 2.0, Postgres) — exact integer-fils ledger, CBUAE IAS 21 FX, Form VAT 201 + Art. 48 Reverse Charge, QFZP 5% De Minimis, OpenPeppol PINT-AE XML, CBUAE WPS .SIF payroll, 4-role RBAC and 2FA.
+- [Coaching CRM Engine](https://www.edcracknell.com): Production Next.js/Neon/Anthropic CRM with lead scoring, Meta API & Stripe checkout.
 - [Learn To BASE Jump](https://learntobasejump.com): Commercial web + iOS/Android training platform for a Swiss specialist school with booking, video curriculum and progression tracking.
 
 ## Extended Reference
