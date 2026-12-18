@@ -65,6 +65,43 @@
     return c.deal_type === 'direct_client' || c.cluster === 'Direct Client';
   }
 
+  function normPersonName(name) {
+    return String(name || '')
+      .toLowerCase()
+      .replace(/\b(dr\.?|mbe|cfa|fca|phd)\b/g, '')
+      .replace(/[^a-z\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function isSnoozedInDb(c) {
+    if (!c.next_followup_date) return false;
+    const today = new Date().toISOString().slice(0, 10);
+    return String(c.next_followup_date).slice(0, 10) > today;
+  }
+
+  function getOpenedIds() {
+    try {
+      return new Set(JSON.parse(localStorage.getItem('samavik-opened-li') || '[]'));
+    } catch {
+      return new Set();
+    }
+  }
+
+  function markOpenedId(id) {
+    try {
+      const s = getOpenedIds();
+      s.add(Number(id));
+      localStorage.setItem('samavik-opened-li', JSON.stringify([...s].slice(-500)));
+    } catch {}
+  }
+
+  function addCalendarDays(days) {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
   function linkedinTargetUrl(c) {
     const raw = String(c.linkedin_url || '').trim();
     if (raw && raw.includes('linkedin.com/in/')) return raw;
@@ -339,8 +376,23 @@
         .map((c) => c.partner_lane)
     );
 
+    // Cross-CRM human dedupe: never re-present the exact same founder under a second company
+    const touchedPeople = new Set(
+      state.companies
+        .filter((c) => !['Not Contacted', 'Not Sent'].includes(c.status) && c.contact_name)
+        .map((c) => normPersonName(c.contact_name))
+        .filter((n) => n.length >= 5)
+    );
+
     const linkedinReady = state.companies
-      .filter((c) => isDirectBuyer(c) && ['Not Contacted', 'Not Sent'].includes(c.status) && !state.queueSkipped.has(c.id))
+      .filter((c) => {
+        if (!isDirectBuyer(c)) return false;
+        if (!['Not Contacted', 'Not Sent'].includes(c.status)) return false;
+        if (state.queueSkipped.has(c.id) || isSnoozedInDb(c)) return false;
+        const p = normPersonName(c.contact_name);
+        if (p && touchedPeople.has(p)) return false;
+        return true;
+      })
       .sort((a, b) => {
         const aDirect = String(a.linkedin_url || '').includes('/in/') ? 1 : 0;
         const bDirect = String(b.linkedin_url || '').includes('/in/') ? 1 : 0;
@@ -353,8 +405,10 @@
       .filter((c) => {
         if (isDirectBuyer(c)) return false;
         if (!['Not Contacted', 'Not Sent'].includes(c.status)) return false;
-        if (state.queueSkipped.has(c.id)) return false;
+        if (state.queueSkipped.has(c.id) || isSnoozedInDb(c)) return false;
         if (c.drip_status === 'approved') return false;
+        const p = normPersonName(c.contact_name);
+        if (p && touchedPeople.has(p)) return false;
         if (!c.email) return false;
         const es = String(c.email_status || '');
         const isSafeEmail = es.includes('Direct Verified') || es.includes('Public');
@@ -493,6 +547,7 @@
                 <span class="badge ${cur.trigger_type === 'freshly_funded' ? 'green' : cur.trigger_type === 'commercial_operator' ? 'purple' : 'gold'}">${esc(trigLabel)}</span>
                 ${cur.meydan_neighbour ? '<span class="badge gold">Meydan Neighbour</span>' : ''}
                 <span class="badge ${hasDirectLi ? 'green' : 'blue'}">${hasDirectLi ? 'Direct /in/ Verified' : '1-Click LinkedIn People Search'}</span>
+                ${getOpenedIds().has(cur.id) ? '<span class="badge amber">Profile Opened Earlier</span>' : ''}
                 ${isDirectEmail ? `<span class="badge green">Direct Email: ${esc(cur.email)}</span>` : ''}
               </div>
               <div class="meta"><strong>${esc(cur.contact_name || 'Founder')}</strong>${cur.contact_title ? ` — ${esc(cur.contact_title)}` : ''} · ${esc(cur.dubai_hub)}${cur.est_size ? ` · Size: ${esc(cur.est_size)}` : ''}</div>
@@ -501,7 +556,8 @@
               ${hasDirectLi ? `<a class="btn" href="${esc(liSearchFallback)}" target="_blank" rel="noopener">Search Fallback ↗</a>` : ''}
               ${cur.trigger_url ? `<a class="btn btn-bronze" href="${esc(cur.trigger_url)}" target="_blank" rel="noopener">Proof / News ↗</a>` : ''}
               ${cur.website ? `<a class="btn" href="${esc(cur.website)}" target="_blank" rel="noopener">Website ↗</a>` : ''}
-              <button type="button" class="btn" data-act="q-skip" data-id="${cur.id}">Skip Today</button>
+              ${!isPostAccept ? `<button type="button" class="btn" data-act="q-already-sent" data-id="${cur.id}">Already Contacted</button>` : ''}
+              <button type="button" class="btn" data-act="q-skip" data-id="${cur.id}">Snooze 30d</button>
               <button type="button" class="btn btn-danger" data-act="q-park" data-id="${cur.id}">Park / Pass</button>
             </div>
           </div>
@@ -556,7 +612,7 @@
             <div class="act-grp">
               ${cur.website ? `<a class="btn" href="${esc(cur.website)}" target="_blank" rel="noopener">Website ↗</a>` : ''}
               ${cur.linkedin_url ? `<a class="btn" href="${esc(liUrl)}" target="_blank" rel="noopener">LinkedIn ↗</a>` : ''}
-              <button type="button" class="btn" data-act="q-skip" data-id="${cur.id}">Skip Today</button>
+              <button type="button" class="btn" data-act="q-skip" data-id="${cur.id}">Snooze 30d</button>
               <button type="button" class="btn btn-danger" data-act="q-park" data-id="${cur.id}">Park / Pass</button>
             </div>
           </div>
@@ -1491,11 +1547,41 @@
         state.queuePinnedId = id;
         renderQueue();
         window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (act === 'q-already-sent') {
+        const c = state.companies.find((x) => x.id === id);
+        if (!c) return;
+        const res = await api('/api/crm/companies', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            id,
+            status: 'Contacted',
+            sequence_step: Math.max(1, Number(c.sequence_step || 0)),
+            next_action: 'Already contacted earlier — removed from new queue',
+          }),
+        });
+        const idx = state.companies.findIndex((x) => x.id === id);
+        if (idx >= 0) state.companies[idx] = { ...state.companies[idx], ...res.company };
+        state.queuePinnedId = null;
+        renderAll();
+        toast(`Marked ${c.company} as already contacted — won't show again`);
       } else if (act === 'q-skip') {
+        const c = state.companies.find((x) => x.id === id);
+        if (!c) return;
+        const snoozeUntil = addCalendarDays(30);
+        const res = await api('/api/crm/companies', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            id,
+            next_followup_date: snoozeUntil,
+            next_action: 'Snoozed 30d (skipped / LinkedIn locked)',
+          }),
+        });
+        const idx = state.companies.findIndex((x) => x.id === id);
+        if (idx >= 0) state.companies[idx] = { ...state.companies[idx], ...res.company };
         state.queueSkipped.add(id);
         state.queuePinnedId = null;
-        renderQueue();
-        toast('Skipped for this session');
+        renderAll();
+        toast(`Snoozed ${c.company} for 30 days (saved in Postgres)`);
       } else if (act === 'q-park') {
         const c = state.companies.find((x) => x.id === id);
         if (!c) return;
@@ -1507,6 +1593,7 @@
         toast(`Parked ${c.company}`);
       } else if (act === 'q-copy-open-li') {
         const c = state.companies.find((x) => x.id === id);
+        markOpenedId(id);
         const txt = $('q-note')?.value || '';
         copyText(txt, `LinkedIn message for ${c?.contact_first_name || c?.company || 'founder'}`);
         const url = btn.dataset.url || (c ? linkedinTargetUrl(c) : 'https://www.linkedin.com/');
