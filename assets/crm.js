@@ -52,6 +52,7 @@
     aeo: [],
     dailyStats: { linkedin_today: 0, email_today: 0 },
     gmailStatus: { configured: false, sender: 'edward@samavik.com', daily_sent: 0, daily_cap: 8, counts: { approved_e1: 0, active_followups: 0, replied_stopped: 0, bounced: 0 } },
+    testEmailTo: 'edward@samavik.com',
     queueMode: 'linkedin', // 'linkedin' | 'partners' | 'post_accept'
     queueSkipped: new Set(),
     queuePinnedId: null,
@@ -444,7 +445,8 @@
           <span class="slot-chip">Active E2–E5 Threads: ${activeDripCnt}</span>
           ${repliedStoppedCnt ? `<span class="badge green">Auto-Stopped on Reply: ${repliedStoppedCnt}</span>` : ''}
           <div class="act-grp">
-            ${gOn ? `<button type="button" class="btn btn-bronze" data-act="q-gmail-test">Send Test to Myself</button>` : ''}
+            ${gOn ? `<input type="email" id="q-gmail-test-to" class="test-email-input" value="${esc(state.testEmailTo || g.sender || 'edward@samavik.com')}" placeholder="Test inbox (hotmail / mail-tester)" aria-label="Test email recipient">` : ''}
+            ${gOn ? `<button type="button" class="btn btn-bronze" data-act="q-gmail-test">Send Test</button>` : ''}
             ${gOn ? `<button type="button" class="btn" data-act="q-gmail-sync">Check Replies Now</button>` : ''}
             ${gOn && (approvedCnt > 0 || activeDripCnt > 0) ? `<button type="button" class="btn btn-green" data-act="q-gmail-run-batch">Run Drip Batch Now (Up to 6)</button>` : ''}
           </div>
@@ -1404,10 +1406,13 @@
       if (act === 'q-retry-load') {
         await loadAll();
       } else if (act === 'q-gmail-test') {
+        const toInput = $('q-gmail-test-to');
+        const targetTo = (toInput ? toInput.value : state.testEmailTo || 'edward@samavik.com').trim();
+        state.testEmailTo = targetTo;
         btn.disabled = true;
         try {
-          const r = await api('/api/crm/send-email', { method: 'POST', body: JSON.stringify({ action: 'test' }) });
-          toast(`Test email sent to ${r.to} — check your inbox!`);
+          const r = await api('/api/crm/send-email', { method: 'POST', body: JSON.stringify({ action: 'test', to: targetTo }) });
+          toast(`Realistic test email sent to ${r.to} — check Inbox vs Junk!`);
         } finally {
           btn.disabled = false;
         }

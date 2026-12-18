@@ -270,8 +270,8 @@ export async function runDripBatch(sql, maxToSend = 6) {
       });
       sentList.push({ id: item.company.id, company: item.company.company, email: item.company.email, step: item.step, threadId: out.gmail.threadId });
       sentToday = out.sentToday;
-      // Gentle spacing between sends inside batch
-      if (i < queue.length - 1) await new Promise((r) => setTimeout(r, 3500));
+      // Gentle spacing between sends inside batch (fits well inside maxDuration=60s)
+      if (i < queue.length - 1) await new Promise((r) => setTimeout(r, 1800));
     } catch (err) {
       errors.push({ id: item.company.id, company: item.company.company, error: err.message });
     }
@@ -312,12 +312,16 @@ export default async function handler(req, res) {
 
       if (action === 'test') {
         const sender = getSenderInfo().email;
+        const target = String(body.to || sender).trim();
+        if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(target)) {
+          return res.status(400).json({ error: 'Please enter a valid test email address' });
+        }
         const sent = await sendGmailMessage({
-          to: sender,
-          subject: 'Samavik CRM Gmail API Test — Live & Verified',
-          body: 'Hi Ed,\n\nYour Samavik CRM is now connected directly to Google Workspace Gmail API for edward@samavik.com.\n\nOutbound partner emails send from your real Gmail account, appear in your Sent folder, append your Samavik signature cleanly, thread E2 to E5 inside the same conversation, and automatically pause the second a partner replies or bounces.\n\nBest,\nEd',
+          to: target,
+          subject: 'quick Dubai intro (Samavik)',
+          body: 'Hi Ed,\n\nFellow Meydan Free Zone founder here. Sending a quick realistic-format note from Samavik to verify inbox placement, quoted-printable MIME encoding, SPF, DKIM, DMARC alignment, and clean signature rendering.\n\nEverything looks crisp and human from edward@samavik.com with zero tracking pixels or redirect links.\n\nBest,\nEd',
         });
-        return res.status(200).json({ ok: true, to: sender, gmail: sent });
+        return res.status(200).json({ ok: true, to: target, gmail: sent });
       }
 
       if (action === 'sync_replies') {

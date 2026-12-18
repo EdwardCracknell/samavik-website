@@ -53,37 +53,69 @@ function encodeHeaderUtf8(str) {
   return `=?UTF-8?B?${Buffer.from(s, 'utf8').toString('base64')}?=`;
 }
 
+export function encodeQuotedPrintable(input) {
+  const normalized = String(input || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const lines = normalized.split('\n');
+  const outLines = [];
+
+  for (const line of lines) {
+    const bytes = Buffer.from(line, 'utf8');
+    let cur = '';
+    for (let i = 0; i < bytes.length; i++) {
+      const b = bytes[i];
+      const isLast = i === bytes.length - 1;
+      let token;
+      if ((b === 0x20 || b === 0x09) && !isLast) {
+        token = String.fromCharCode(b);
+      } else if (b >= 33 && b <= 126 && b !== 61) {
+        token = String.fromCharCode(b);
+      } else {
+        token = '=' + b.toString(16).toUpperCase().padStart(2, '0');
+      }
+      // Keep every encoded line <= 76 chars (RFC 2045 Section 6.7), leaving room for trailing '='
+      if (cur.length + token.length > 75) {
+        outLines.push(cur + '=');
+        cur = token;
+      } else {
+        cur += token;
+      }
+    }
+    outLines.push(cur);
+  }
+  return outLines.join('\r\n');
+}
+
 function buildHtmlEmail(bodyText) {
   const paragraphs = String(bodyText || '')
     .trim()
     .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 13px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14.5px;line-height:1.55;color:#1b1d20;">${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
+    .map((p) => `<div style="margin:0 0 12px 0;">${escapeHtml(p).replace(/\n/g, '<br>')}</div>`)
     .join('');
 
   const signature = `
-    <table cellpadding="0" cellspacing="0" border="0" style="margin-top:18px;padding-top:14px;border-top:1px solid #e4e1d8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-      <tr>
-        <td style="padding-right:12px;vertical-align:top;">
-          <a href="https://samavik.com" style="text-decoration:none;">
-            <img src="https://samavik.com/assets/email-mark.png" alt="Samavik" width="42" height="42" style="display:block;border-radius:50%;border:0;">
-          </a>
-        </td>
-        <td style="vertical-align:top;font-size:12.5px;line-height:1.45;color:#3d4045;">
-          <div style="font-weight:700;font-size:13.5px;color:#141518;">Ed Cracknell <span style="font-weight:400;color:#9a7b45;">|</span> <span style="font-weight:600;color:#141518;">Samavik L.L.C-FZ</span></div>
-          <div style="color:#555961;">Founder &amp; Principal Engineer &middot; Dubai Software Company</div>
-          <div style="color:#6c7078;font-size:11.5px;">Meydan Grandstand, 6th Floor, Nad Al Sheba, Dubai, UAE &middot; Licence 2646628.01</div>
-          <div style="margin-top:3px;font-size:12px;">
-            <a href="https://samavik.com" style="color:#8f6d32;text-decoration:none;font-weight:600;">samavik.com</a>
-            <span style="color:#b8b5ad;"> &middot; </span>
-            <a href="mailto:edward@samavik.com" style="color:#555961;text-decoration:none;">edward@samavik.com</a>
-            <span style="color:#b8b5ad;"> &middot; </span>
-            <a href="https://www.linkedin.com/in/ed-cracknell" style="color:#8f6d32;text-decoration:none;font-weight:600;">LinkedIn</a>
-          </div>
-        </td>
-      </tr>
-    </table>`;
+<div style="margin-top:18px;padding-top:14px;border-top:1px solid #e4e1d8;">
+  <table cellpadding="0" cellspacing="0" border="0" style="font-family:Arial,Helvetica,sans-serif;">
+    <tr>
+      <td style="padding-right:12px;vertical-align:top;">
+        <img src="https://samavik.com/assets/email-mark.png" alt="Samavik" width="42" height="42" style="display:block;border-radius:50%;border:0;">
+      </td>
+      <td style="vertical-align:top;font-size:12.5px;line-height:1.45;color:#3d4045;">
+        <div style="font-weight:700;font-size:13.5px;color:#141518;">Ed Cracknell <span style="font-weight:400;color:#9a7b45;">|</span> <span style="font-weight:600;color:#141518;">Samavik L.L.C-FZ</span></div>
+        <div style="color:#555961;">Founder &amp; Principal Engineer &middot; Dubai Software Company</div>
+        <div style="color:#6c7078;font-size:11.5px;">Meydan Grandstand, 6th Floor, Nad Al Sheba, Dubai, UAE &middot; Licence 2646628.01</div>
+        <div style="margin-top:3px;font-size:12px;">
+          <a href="https://samavik.com" style="color:#8f6d32;text-decoration:none;font-weight:600;">samavik.com</a>
+          <span style="color:#b8b5ad;"> &middot; </span>
+          <a href="mailto:edward@samavik.com" style="color:#555961;text-decoration:none;">edward@samavik.com</a>
+          <span style="color:#b8b5ad;"> &middot; </span>
+          <a href="https://www.linkedin.com/in/ed-cracknell" style="color:#8f6d32;text-decoration:none;font-weight:600;">LinkedIn</a>
+        </div>
+      </td>
+    </tr>
+  </table>
+</div>`;
 
-  return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#ffffff;">${paragraphs}${signature}</body></html>`;
+  return `<div dir="ltr" style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222222;">${paragraphs}${signature}</div>`;
 }
 
 function buildPlainTextEmail(bodyText) {
@@ -92,7 +124,7 @@ function buildPlainTextEmail(bodyText) {
 
 export async function sendGmailMessage({ to, subject, body, threadId = '', inReplyTo = '' }) {
   const token = await getAccessToken();
-  const boundary = `samavik_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  const boundary = `000000000000${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`;
   const cleanTo = String(to || '').replace(/[\r\n]+/g, '').trim();
   const cleanSubj = String(subject || '').replace(/[\r\n]+/g, ' ').trim();
 
@@ -100,6 +132,7 @@ export async function sendGmailMessage({ to, subject, body, threadId = '', inRep
     `From: ${SENDER_NAME} <${SENDER_EMAIL}>`,
     `To: ${cleanTo}`,
     `Subject: ${encodeHeaderUtf8(cleanSubj)}`,
+    `Date: ${new Date().toUTCString()}`,
     'MIME-Version: 1.0',
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
   ];
@@ -117,15 +150,15 @@ export async function sendGmailMessage({ to, subject, body, threadId = '', inRep
     '',
     `--${boundary}`,
     'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: base64',
+    'Content-Transfer-Encoding: quoted-printable',
     '',
-    Buffer.from(plain, 'utf8').toString('base64'),
+    encodeQuotedPrintable(plain),
     '',
     `--${boundary}`,
     'Content-Type: text/html; charset="UTF-8"',
-    'Content-Transfer-Encoding: base64',
+    'Content-Transfer-Encoding: quoted-printable',
     '',
-    Buffer.from(html, 'utf8').toString('base64'),
+    encodeQuotedPrintable(html),
     '',
     `--${boundary}--`,
   ].join('\r\n');

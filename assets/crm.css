@@ -719,3 +719,13 @@ table.clean th { background: var(--surface-2); font-size: 11px; text-transform: 
 }
 .stack-row:last-child { border-bottom: none; }
 .stack-meta { min-width: 0; flex: 1 1 260px; }
+.test-email-input {
+  width: 225px;
+  max-width: 100%;
+  padding: 5px 9px;
+  font-size: 12px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+}
