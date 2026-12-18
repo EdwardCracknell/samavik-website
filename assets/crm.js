@@ -344,8 +344,8 @@
       .sort((a, b) => {
         const aDirect = String(a.linkedin_url || '').includes('/in/') ? 1 : 0;
         const bDirect = String(b.linkedin_url || '').includes('/in/') ? 1 : 0;
-        if (b.fit_score !== a.fit_score) return b.fit_score - a.fit_score;
         if (bDirect !== aDirect) return bDirect - aDirect;
+        if (b.fit_score !== a.fit_score) return b.fit_score - a.fit_score;
         return a.company.localeCompare(b.company);
       });
 
@@ -468,6 +468,7 @@
     const seq = getSeqObj(cur);
     const hasDirectLi = String(cur.linkedin_url || '').includes('/in/');
     const liUrl = linkedinTargetUrl(cur);
+    const liSearchFallback = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent([cur.contact_name || '', (cur.company || '').split('(')[0].trim()].filter(Boolean).join(' '))}`;
     const noteText = buildLinkedInNote(cur, seq);
     const dmText = String(seq.linkedin_dm || '');
     const e1 = seq.e1 || { subject: '', body: '' };
@@ -497,6 +498,7 @@
               <div class="meta"><strong>${esc(cur.contact_name || 'Founder')}</strong>${cur.contact_title ? ` — ${esc(cur.contact_title)}` : ''} · ${esc(cur.dubai_hub)}${cur.est_size ? ` · Size: ${esc(cur.est_size)}` : ''}</div>
             </div>
             <div class="act-grp">
+              ${hasDirectLi ? `<a class="btn" href="${esc(liSearchFallback)}" target="_blank" rel="noopener">Search Fallback ↗</a>` : ''}
               ${cur.trigger_url ? `<a class="btn btn-bronze" href="${esc(cur.trigger_url)}" target="_blank" rel="noopener">Proof / News ↗</a>` : ''}
               ${cur.website ? `<a class="btn" href="${esc(cur.website)}" target="_blank" rel="noopener">Website ↗</a>` : ''}
               <button type="button" class="btn" data-act="q-skip" data-id="${cur.id}">Skip Today</button>
@@ -515,7 +517,7 @@
             <textarea id="q-note" class="${isPostAccept ? 'queue-email-box' : 'queue-note-box'}">${esc(primaryText)}</textarea>
             <div class="queue-actions">
               <div class="act-grp">
-                <button type="button" class="btn btn-primary btn-lg" data-act="q-copy-open-li" data-id="${cur.id}" data-url="${esc(liUrl)}">1. Copy ${isPostAccept ? 'DM' : 'Note'} &amp; Open LinkedIn ↗</button>
+                <button type="button" class="btn btn-primary btn-lg" data-act="q-copy-open-li" data-id="${cur.id}" data-url="${esc(liUrl)}">1. Copy ${isPostAccept ? 'DM' : 'Note'} &amp; ${hasDirectLi ? 'Open Profile' : 'Search LinkedIn'} ↗</button>
                 <button type="button" class="btn btn-green btn-lg" data-act="${isPostAccept ? 'q-sent-inmail' : 'q-sent-li'}" data-id="${cur.id}">2. ✓ Sent — Next Founder →</button>
               </div>
               <div class="act-grp">
