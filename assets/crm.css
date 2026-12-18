@@ -52,6 +52,8 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   font-size: 14px;
   line-height: 1.5;
+  overflow-x: clip;
+  max-width: 100%;
 }
 .hidden { display: none !important; }
 a { color: var(--bronze); }
@@ -106,10 +108,11 @@ a { color: var(--bronze); }
   z-index: 20;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
-  padding: 10px 20px;
+  padding: 10px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-width: 100%;
 }
 .topbar-row {
   display: flex;

@@ -75,7 +75,11 @@ export default async function handler(req, res) {
         linkedin_today: Number(dailyRows[0]?.linkedin_today || 0),
         email_today: Number(dailyRows[0]?.email_today || 0),
       };
-      return res.status(200).json({ companies: rows, daily_stats });
+      const sanitized = rows.map(({ approval_sig, ...rest }) => ({
+        ...rest,
+        has_approval_sig: Boolean(approval_sig),
+      }));
+      return res.status(200).json({ companies: sanitized, daily_stats });
     }
 
     if (req.method === 'POST') {

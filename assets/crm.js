@@ -256,7 +256,12 @@
 
     for (const c of state.companies) {
       if (TERMINAL_STAGES.includes(c.status)) continue;
+      const isUncontacted = ['Not Contacted', 'Not Sent'].includes(c.status);
       const fd = c.next_followup_date ? String(c.next_followup_date).slice(0, 10) : '';
+      if (isUncontacted) {
+        if (fd && fd > today) upcoming.push(c);
+        continue;
+      }
       if (fd && fd < today) overdue.push(c);
       else if (fd && fd === today) dueToday.push(c);
       else if (ACTIVE_STAGES.includes(c.status) && (!fd || !c.next_action)) missingNext.push(c);

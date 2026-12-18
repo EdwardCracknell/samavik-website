@@ -222,7 +222,7 @@ export async function runDripBatch(sql, maxToSend = 6) {
     return { sync, sent: [], errors: [], sentToday, cap: DAILY_EMAIL_CAP, message: 'Daily safe cap reached' };
   }
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
   const sentList = [];
   const errors = [];
 
@@ -240,13 +240,14 @@ export async function runDripBatch(sql, maxToSend = 6) {
     LIMIT ${remaining}
   `;
 
-  // Priority B: Human-approved E1 partner/buyer emails waiting in drip queue
+  // Priority B: Human-approved E1 partner/buyer emails waiting in drip queue (respecting any 30d snooze)
   const slotsLeftForE1 = Math.max(0, remaining - dueFollowups.length);
   const approvedE1 = slotsLeftForE1 > 0
     ? await sql`
         SELECT * FROM crm_companies
         WHERE drip_status = 'approved'
           AND status IN ('Not Contacted', 'Not Sent')
+          AND (next_followup_date IS NULL OR next_followup_date <= ${todayIso}::date)
           AND email != ''
           AND (email_status ILIKE '%Direct Verified%' OR email_status ILIKE '%Public%')
         ORDER BY meydan_neighbour DESC, fit_score DESC, id ASC
